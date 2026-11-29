@@ -8,16 +8,23 @@ A standalone web application, styled after the Celonis platform, for decarbonizi
 
 ## The story
 
-One app, two jobs: the dashboards behind the capstone presentation, and the tool Celonis would use to cut travel carbon toward the 2030 target. The Celonis Studio look and the filters (region, business unit, purpose, booking month) apply across every view.
+One app, two packages. **Data Exploration** shows the data as booked, where the only policy applied is the lead-time rule coded in Celonis. The **Policy Simulator** at the end of it is the door into the **Carbon Control Tower**, a simulated 2025 in which the chosen policies are live. A switch in the header moves between the two; filters (region, business unit, purpose, booking month) apply across every view.
 
-| # | Dashboard | Tabs |
+| Package | Dashboard | What it shows |
 |---|---|---|
-| 1 | Emissions & Targets | **Executive summary**: four headline KPIs, the glide path to 2030 by year, tracking by month against the 2025 budget, the carbon mix, rule adherence, what the policies save, and a business-unit heatmap. **Emissions overview** (the original first dashboard). **By region** with the destination map. **By business unit & purpose**. **By transport mode**. |
-| 2 | Policy KPIs | **Overview** of the four problems and the five booking rules. A deep dive per policy: premium seats, internal meetings in person, flights where rail runs, long haul by BU, each with the bookings to review. **Policy simulator** with the 2030 target slider (default 40%). |
-| 3 | Process Adherence | **Alert inbox**: every booking checked against five rules (lead time plus the four policies), tiered High, Medium, Low, with the rules broken, the greener option, the employee's record and approve, rebook or decline. **Company, unit and employee adherence**: rule by rule against the company, drilling from units to employees to trips, plus the process and variant explorers. |
-| | Data Trust | Totals reconcile across tables, the lever identity holds at any setting, long haul recounts from coordinates. |
+| Data Exploration | Emissions Overview | The original first dashboard, region with the destination map, business unit and purpose, transport mode. |
+| | Process Explorer | Process and variant explorers, compliance with the lead-time rule (96.4% of breaches approved anyway), lead time by days booked ahead and by unit. |
+| | Policy KPIs | How big each problem is today: premium seats, internal meetings in person, flights where rail runs, long haul by BU. |
+| | Policy Simulator | Pick the policies to enact, the 2030 target (default 40%) and the adherence improvement (default 93%), see the projected cut, then enter the Control Tower. |
+| | Data Trust | Totals reconcile across tables; long haul recounts from coordinates. |
+| Carbon Control Tower | Executive Summary | This month and year to date against budget, process compliance. |
+| | Process Adherence | Alert inbox (new alerts in the live window, Sep–Nov 2025) and company → unit → employee adherence to the enacted rules. |
+| | Policy Impact | Carbon saved by each policy against 2024, by unit and month, and adherence by rule. |
+| | How This Is Simulated | The method below, with the scenario and its results. |
 
-No new data enters the app. Alerts and tracking replay the historical bookings as if the check and the budgets had been in place: Jan–Jun 2024 is the baseline and Jul–Nov 2024 is judged against the 2025 budget. Approver decisions are kept in memory for the session only.
+### How the Control Tower data is simulated
+
+No new data enters the app. The policies go live on 1 Jan 2025 and the Tower's today is 30 Nov 2025. Every trip booked Jan–Nov 2024 is booked again one year later by the same employee, unit and route. For each enacted rule a trip would break, it follows the rule with probability equal to the adherence improvement; each trip's draw is fixed by its trip ID, so raising adherence only adds compliers. Following a rule: video avoids the whole trip; economy subtracts the cabin saving; rail subtracts the rail saving; a long-haul trip booked after its unit used the month's budget (counted in booking order) is deferred; booking earlier changes no carbon. A trip that still breaks a rule raises an alert to the manager. Managers acted on every alert before 1 Sep 2025; Sep–Nov alerts are new and open. The monthly budget is the same month of 2024 less the 2030 target. Approver decisions are kept in memory for the session only.
 
 ## Repository layout
 
