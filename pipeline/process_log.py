@@ -7,13 +7,15 @@ t = pd.read_pickle(os.path.join(TMP, 'tripx.pkl')).set_index('TripID')
 tot_kg = e.Event_CO2e.sum(); held = e[e.CO2eAllocation == 'Held at booking']
 co2 = e.groupby('EventName').Event_CO2e.sum()
 print('event t', tot_kg / 1000, '| held at booking', held.Event_CO2e.sum() / 1000, held.Event_CO2e.sum() / tot_kg, '| trips', held.TripID.nunique())
-# ---- the Process Explorer shows the booking and approval process only: every trace is cut at its first departure
-# (flight, train or rental pickup); a trip with no departure loses its return and expense steps. DOM and the facts below use the full log.
+# ---- the Process Explorer shows the booking and approval process only: every trace ends just before its first travel step
+# (departure, return, rental pickup or return, delay, missed connection); a trip with no travel step loses its expense steps.
+# DOM and the facts below use the full log.
 full = e
-DEP = {'Take Departure Flight', 'Take Departure Train', 'Pickup Rental'}
+DEP = {'Take Departure Flight', 'Take Departure Train', 'Pickup Rental', 'Take Return Flight', 'Take Return Train', 'Return Rental',
+       'Flight Delay', 'Missed Flight', 'Travel Delay', 'Train Delay', 'Missed Train', 'Missed Pickup'}
 POST = {'Take Return Flight', 'Take Return Train', 'Return Rental', 'Submit Expense Request', 'Expense Request Approved', 'Expense Request Edit', 'Expense Request Denied', 'Expense Reimbursement'}
 cut = e[e.EventName.isin(DEP)].groupby('TripID').StepOrder.min(); c_ = e.TripID.map(cut)
-e = e[np.where(c_.notna(), e.StepOrder <= c_, ~e.EventName.isin(POST))].copy()
+e = e[np.where(c_.notna(), e.StepOrder < c_, ~e.EventName.isin(POST))].copy()
 co2 = e.groupby('EventName').Event_CO2e.sum()
 # ---- activities: name, events, trips, event tCO2e
 acts = e.EventName.value_counts(); cases = e.groupby('EventName').TripID.nunique()

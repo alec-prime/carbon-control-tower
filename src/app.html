@@ -598,10 +598,10 @@ function vExec0(view){
   $('#c4leg').innerHTML=PSER.map(x=>`<span><i style="background:${x.c}"></i>${x.n}</span>`).join('');
   mount($('#c4'),(c,W)=>areaBU(c,W,BM.map(x=>MON(x).slice(0,3)),PSER,BM.indexOf(LIVE_MO[0]),totRaw))}
 function areaBU(c,W,ms,S,lv,totRaw){const h=EXH().bot,pad={l:48,r:24,t:12,b:22};const svg=el('svg',{width:W,height:h},c);const iw=W-pad.l-pad.r,ih=h-pad.t-pad.b;
-  const tot=ms.map((_,k)=>S.reduce((a,s)=>a+s.v[k],0)),mv=Math.max(...tot)*1.2,mx=Math.min(100,Math.ceil(mv/5)*5)||5;
+  const tot=ms.map((_,k)=>S.reduce((a,s)=>a+s.v[k],0)),mv=Math.max(...tot)*1.08,stp=mv<=5?1:mv<=12?2:mv<=30?5:10,mx=Math.min(100,Math.ceil(mv/stp)*stp)||1;   // y max just above the tallest stack, whole-percent ticks
   const X=k=>pad.l+iw*k/(ms.length-1),Y=u=>pad.t+ih-ih*u/mx;
   
-  for(let i=0;i<=4;i++){const u=mx*i/4;el('line',{x1:pad.l,x2:pad.l+iw,y1:Y(u),y2:Y(u),stroke:'#EEEFF5'},svg);const t=el('text',{x:pad.l-8,y:Y(u)+3.5,'text-anchor':'end','font-size':10.5,fill:'#4B5772'},svg);t.textContent=u.toFixed(0)+'%'}
+  for(let u=0;u<=mx+1e-9;u+=stp){el('line',{x1:pad.l,x2:pad.l+iw,y1:Y(u),y2:Y(u),stroke:'#EEEFF5'},svg);const t=el('text',{x:pad.l-8,y:Y(u)+3.5,'text-anchor':'end','font-size':10.5,fill:'#4B5772'},svg);t.textContent=u.toFixed(0)+'%'}
   ms.forEach((m,k)=>{const t=el('text',{x:X(k),y:h-6,'text-anchor':'middle','font-size':10.5,fill:'#4B5772'},svg);t.textContent=m});
   const base=ms.map(()=>0);const mids=[],tops=[];
   S.forEach(s=>{const lo=[...base],hi=base.map((b,k)=>b+s.v[k]);
