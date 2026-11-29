@@ -426,7 +426,7 @@ const budgetFor=(B,y,T=pol.target)=>B*(1-T/100*(y-2023)/7);   // plan years 2024
    A trip that still breaks a rule is booked as is and raises an alert: alerts booked before 16 Oct 2025 were all acted on by managers,
    alerts booked from 16 Oct to 30 Nov 2025 are new and open. */
 const LIVE_FROM=Math.round((Date.UTC(2025,9,16)-D0.getTime())/864e5);   // live window: bookings from 16 Oct 2025 (replayed dates)
-const SIM_DEF={E:1,V:1,R:1,B:1,target:40,adh:95};
+const SIM_DEF={E:1,V:1,R:1,B:1,target:40,adh:96};
 const SIMSET={...SIM_DEF};
 const POLS=[{k:'E',r:1,sn:'Economy',n:'Economy by default',d:'Premium cabins need approval; book the same flights in economy'},
   {k:'V',r:2,sn:'Video',n:'Internal meetings by video',d:'Internal meetings are held virtually instead of flown'},
@@ -563,7 +563,8 @@ function vExec0(view){
     sv[m]+=savedKg(i);if(tier(i)){al[m]++;if(dec(i))decd[m]++;else open[m]++}}
   const net=kg.map((v,m)=>v-sv[m]);
   // yearly goal: 2024 as booked (Jan-Nov, scaled to 12 months) less the target cut; it accrues evenly, so the monthly budget is a twelfth of it
-  const T=SIMSET.target,base=x=>SIMR.bm[x]/1000,tgt=x=>base(x)*(1-T/100);   // target: the same month of 2024 less the target reduction
+  // target: the 2024 monthly average, reduced by the same share every month (compounding) to reach the target reduction in November
+  const T=SIMSET.target,B0=TW_MO.reduce((a,x)=>a+SIMR.bm[x],0)/1000/TW_MO.length,MR=1-Math.pow(1-T/100,1/11),tgt=x=>B0*Math.pow(1-T/100,Math.min(x,11)/11);
   const m=F.m>=1&&F.m<=11?F.m:11;
   const mb=tgt(m),mName=MON(m),mt=net[m]/1000,va=mt/mb-1;
   const YM=TW_MO,upto=YM.filter(x=>x<=m);const ytd=upto.reduce((a,x)=>a+net[x],0)/1000;
@@ -579,7 +580,7 @@ function vExec0(view){
   `<div style="display:grid;grid-template-columns:1fr 1.8fr;gap:12px">
     ${card('Monthly emissions vs target',`<span style="font-size:24px">${fmt(mt)} / ${fmt(mb)} t <span class="${va>0?'over':'under'}">(${sign(va)})</span></span>`,'','',
       `<div id="c1"></div>`)}
-    ${card('Emissions by month',`<span style="font-size:24px">${fmt(e1)} → ${fmt(mt)} t <span class="under">(${sign(mt/e1-1)})</span></span>`,'',`${MON(upto[0]).slice(0,3)} to ${MON(m).slice(0,3)} ${YR()} · ${fmt(ytd)} t year to date`,`<div id="c2"></div>`)}
+    ${card('Emissions vs target, month over month','','','',`<div class="cs" style="margin:2px 0 6px">tCO2e per month. The target starts at the 2024 monthly average (${fmt(B0)} t) and falls ${(MR*100).toFixed(1)}% a month to −${T}% (${fmt(tgt(11))} t) in November.</div><div id="c2"></div>`)}
     <div style="grid-column:1 / -1">${card(`Process compliance`,'','','',
       `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 0 6px"><span class="cs" style="margin:0">Share of bookings raising an alert, by business unit</span><div class="legend2" id="c4leg" style="margin:0"></div></div><div id="c4"></div>`)}</div>
   </div>
@@ -588,7 +589,7 @@ function vExec0(view){
   // size the charts to the window: measure everything except the charts once, give the rest to the charts
   const FIX=p.getBoundingClientRect().bottom;EXH=()=>{const av=Math.max(280,innerHeight-FIX-14-(TOWER?78:0));return {top:Math.round(Math.min(320,av*.56)),bot:Math.round(Math.min(300,av*.44))}};
   mount($('#c1'),(c,W)=>donutOut(c,W,cats,mtKg,mb*1000));
-  mount($('#c2'),(c,W)=>monthBars(c,W,upto.map(x=>MON(x).slice(0,3)),upto.map(x=>net[x]/1000),upto.map(base),upto.map(tgt),T));
+  mount($('#c2'),(c,W)=>targetActual(c,W,upto.map(x=>MON(x).slice(0,3)),upto.map(x=>net[x]/1000),upto.map(tgt)));
   // bookings raising an alert per month by business unit, Jan-Nov 2025: top 5 units by volume, the rest grouped
   const BM=TW_MO,NB=DATA.BU.length,cnt=BM.map(()=>Array(NB).fill(0)),trM=Array(BM.length).fill(0);
   for(let i=0;i<NT;i++){if(!ex(i))continue;const c=cellOf(i),k=BM.indexOf(c.mo);if(k<0)continue;trM[k]++;if(tier(i))cnt[k][c.bi]++}
@@ -658,16 +659,15 @@ function glidePath(c,W,B,y1,T){const Ys=['Baseline',2024,2025,2026,2027,2028,202
   const over=y1>v[1];el('line',{x1:X(1),x2:X(1),y1:Y(v[1]),y2:Y(y1),stroke:over?'#F26A4B':'#0E7A4C','stroke-width':2,'stroke-dasharray':'3 3'},svg);
   const d=el('circle',{cx:X(1),cy:Y(y1),r:7,fill:over?'#F26A4B':'#0E7A4C'},svg);bindTip(d,`<b>2024, heading for</b><br>${fmt(y1)} t vs budget ${fmt(v[1])} t`);
   const l=el('text',{x:X(1)+12,y:Y(y1)+4,'font-size':12,'font-weight':700,fill:over?'#B23A1E':'#0E7A4C'},svg);l.textContent=`2024: ${fmt(y1)} t`}
-/* monthly emissions: 2025 bars falling month over month, against 2024 as booked and the target */
-function monthBars(c,W,ms,v25,v24,tg,T){const h=EXH().top-10,pad={l:52,r:92,t:14,b:24};const svg=el('svg',{width:W,height:h},c);const iw=W-pad.l-pad.r,ih=h-pad.t-pad.b;
-  const mx=niceMax(Math.max(...v25,...v24)*1.05),bw=iw/ms.length,X=k=>pad.l+bw*(k+.5),Y=v=>pad.t+ih-ih*v/mx;
+/* two lines: the target, compounding down month over month, and actual emissions closing in on it */
+function targetActual(c,W,ms,act,tg){const h=EXH().top-10,pad={l:52,r:70,t:14,b:24};const svg=el('svg',{width:W,height:h},c);const iw=W-pad.l-pad.r,ih=h-pad.t-pad.b;
+  const mx=niceMax(Math.max(...act,...tg)*1.08),X=k=>pad.l+iw*k/(ms.length-1),Y=v=>pad.t+ih-ih*v/mx;
   for(let i=0;i<=4;i++){const v=mx*i/4;el('line',{x1:pad.l,x2:pad.l+iw,y1:Y(v),y2:Y(v),stroke:'#EEEFF5'},svg);const t=el('text',{x:pad.l-8,y:Y(v)+3.5,'text-anchor':'end','font-size':10.5,fill:'#4B5772'},svg);t.textContent=fk(v)}
-  v25.forEach((v,k)=>{const r=el('rect',{x:X(k)-bw*.3,y:Y(v),width:bw*.6,height:Y(0)-Y(v),rx:2,fill:'#2F49F6'},svg);
-    bindTip(r,`<b>${ms[k]} ${YR()}</b><br>${fmt(v)} t${k?` · ${((v/v25[k-1]-1)*100>=0?'+':'')+((v/v25[k-1]-1)*100).toFixed(1)}% vs ${ms[k-1]}`:''}<br>${ms[k]} 2024: ${fmt(v24[k])} t<br>Target: ${fmt(tg[k])} t`);
-    const t=el('text',{x:X(k),y:h-6,'text-anchor':'middle','font-size':10.5,fill:'#4B5772'},svg);t.textContent=ms[k]});
-  const ln=(v,col,d)=>el('path',{d:v.map((u,k)=>(k?'L':'M')+X(k)+','+Y(u)).join(''),fill:'none',stroke:col,'stroke-width':2,'stroke-dasharray':d},svg);
-  ln(v24,'#8B8B94','4 3');ln(tg,'#0F1F42','6 4');
-  const used=[];[[v24,'2024','#8B8B94'],[tg,`Target −${T}%`,'#0F1F42']].map(([v,n,col])=>[Y(v[v.length-1]),n,col]).sort((a,b)=>a[0]-b[0]).forEach(([y,n,col])=>{let yy=y+4;used.forEach(u=>{if(Math.abs(u-yy)<13)yy=u+13});used.push(yy);const t=el('text',{x:pad.l+iw+8,y:yy,'font-size':11,'font-weight':600,fill:col},svg);t.textContent=n})}
+  ms.forEach((m,k)=>{const t=el('text',{x:X(k),y:h-6,'text-anchor':'middle','font-size':10.5,fill:'#4B5772'},svg);t.textContent=m});
+  const used=[];
+  [[tg,'Target','#0F1F42','6 5',2.5],[act,'Actual','#2F49F6','',3]].forEach(([v,n,col,d,w])=>{el('path',{d:v.map((u,k)=>(k?'L':'M')+X(k)+','+Y(u)).join(''),fill:'none',stroke:col,'stroke-width':w,'stroke-dasharray':d},svg);
+    v.forEach((u,k)=>{const ci=el('circle',{cx:X(k),cy:Y(u),r:d?6:4,fill:d?'transparent':col},svg);bindTip(ci,`<b>${ms[k]} ${YR()}</b><br>Actual ${fmt(act[k])} t · target ${fmt(tg[k])} t<br>${act[k]>tg[k]?'+':'−'}${fmt(Math.abs(act[k]-tg[k]))} t vs target`)});
+    let yy=Y(v[v.length-1])+4;used.forEach(u=>{if(Math.abs(u-yy)<13)yy=u+(yy>=u?13:-13)});used.push(yy);const t=el('text',{x:X(v.length-1)+10,y:yy,'font-size':11,'font-weight':700,fill:col},svg);t.textContent=n})}
 /* year to date: running total against the yearly goal, with the year-end projection at the year-to-date run rate */
 function ytdBurn(c,W,ms,act,bud,goal,proj){const h=EXH().top-10,pad={l:56,r:92,t:14,b:24};const svg=el('svg',{width:W,height:h},c);const iw=W-pad.l-pad.r,ih=h-pad.t-pad.b;
   const n=act.length,fc=ms.map((_,k)=>k<n-1?null:k===n-1?act[n-1]:proj);
@@ -1045,7 +1045,7 @@ function vMethod(view){const S=SIMSET,R=SIMR,AR=activeRules();
         <li><b>Unit long-haul budget:</b> each unit's long-haul trips are counted in booking order; one booked after the unit has used the month's budget is deferred and its tCO2e removed. A deferred trip frees its place for a later booking.</li>
         <li><b>Lead time:</b> the trip is booked earlier. Carbon does not change: like-for-like, late bookings are no heavier.</li></ul>
       <h3>5 · Alerts and managers</h3><div>A trip that still breaks a rule is booked as is and raises an alert to the employee's manager. Managers acted on every alert raised before 16 Oct 2025 (shown as Manager decided); because adherence already sets the outcome, those decisions change no carbon. Alerts from 16 Oct to 30 Nov 2025 are simulated new alerts, open for a decision in the Alert inbox; approve, rebook or decline there and the carbon updates for this session only.</div>
-      <h3>6 · Target</h3><div>Carbon reduction is measured against the same month of 2024, as booked. The target is a ${S.target}% reduction; the Executive Summary shows monthly emissions falling toward it as adherence builds up.</div>
+      <h3>6 · Target</h3><div>Carbon reduction is measured against the same month of 2024, as booked. The target is a ${S.target}% reduction; the Executive Summary sets a monthly target that starts at the 2024 monthly average and falls by the same share each month to the full reduction in November, and shows actual emissions closing in on it as adherence builds up.</div>
       <h3>What this is not</h3><div>No growth, price response or behavior change beyond the policies; no change to who travels or where. The long-haul budget and corridor list are fixed at the values in the data (10% below the Jan–Jun 2024 average; routes under 1,200 km with a train booking).</div></div>
     <div style="display:grid;gap:12px"><div class="card"><div class="ct">Scenario</div>
       ${POLS.map(q=>`<div class="stat"><span>${q.n}</span><b class="${S[q.k]?'under':''}">${S[q.k]?'Enacted':'Off'}</b></div>`).join('')}<div class="stat"><span>Lead time</span><b class="under">In force</b></div>
