@@ -8,17 +8,16 @@ A standalone web application, styled after the Celonis platform, for decarbonizi
 
 ## The story
 
-The app makes one argument: travel carbon is concentrated in a few booking choices that the current process never checks, and four policies enforced at booking can cut about half of it on the path to Net Zero 2030.
+One app, two jobs: the dashboards behind the capstone presentation, and the tool Celonis would use to cut travel carbon toward the 2030 target. The Celonis Studio look and the filters (region, business unit, purpose, booking month) apply across every view.
 
-| # | Dashboard | Question | How it answers |
-|---|---|---|---|
-| 1 | Emissions Overview | Where is the carbon, and who generates it? | Long haul is 64% of flights but about 91% of flight carbon. The By region tab shows Asia Pacific generating two-thirds of tCO2e because its routes are long haul. The map shows tCO2e by destination country. |
-| 2 | Key Carbon KPIs | How big is each problem today? | Four problems on one 0–100% scale: premium cabins, internal meetings held in person, flights where rail runs, and long haul by business unit. |
-| 3 | Policy Impact | What would each policy save? | Six controls drive four levers applied in order (rail → economy → virtual → long-haul budget), so the levers add up exactly to the total cut. Shows dollars, results by unit and region, and the 2030 glide path. |
-| 4 | Process Controls | Do bookings follow policy, and who breaks it? | Mode, cabin and route are fixed at Book Mode of Transportation, and approval never checks carbon. 96.4% of breaching trips are still approved. Includes a process explorer and variant explorer, breach rates by region and business unit, a breach queue, and the proposed controls. |
-| 5 | Data Trust | Can we believe the numbers? | Trip and event totals reconcile, the lever identity holds at any setting, and a great-circle recount reproduces 60,390 long-haul flights and 51,873 long-haul trips. |
+| # | Dashboard | Tabs |
+|---|---|---|
+| 1 | Emissions & Targets | **Executive summary**: four headline KPIs, the glide path to 2030 by year, tracking by month against the 2025 budget, the carbon mix, rule adherence, what the policies save, and a business-unit heatmap. **Emissions overview** (the original first dashboard). **By region** with the destination map. **By business unit & purpose**. **By transport mode**. |
+| 2 | Policy KPIs | **Overview** of the four problems and the five booking rules. A deep dive per policy: premium seats, internal meetings in person, flights where rail runs, long haul by BU, each with the bookings to review. **Policy simulator** with the 2030 target slider (default 40%). |
+| 3 | Process Adherence | **Alert inbox**: every booking checked against five rules (lead time plus the four policies), tiered High, Medium, Low, with the rules broken, the greener option, the employee's record and approve, rebook or decline. **Company, unit and employee adherence**: rule by rule against the company, drilling from units to employees to trips, plus the process and variant explorers. |
+| | Data Trust | Totals reconcile across tables, the lever identity holds at any setting, long haul recounts from coordinates. |
 
-Region, Business unit, Purpose and Booking month filters apply across every view. The process and variant explorers always show all trips.
+No new data enters the app. Alerts and tracking replay the historical bookings as if the check and the budgets had been in place: Jan–Jun 2024 is the baseline and Jul–Nov 2024 is judged against the 2025 budget. Approver decisions are kept in memory for the session only.
 
 ## Repository layout
 
@@ -29,6 +28,7 @@ src/process-explorer.js    Process explorer component
 src/world-map.json         Pre-projected country paths for the map
 data/derived/data.json     Filterable data cube (region × BU × purpose × long-haul × booking month) plus the facts Data Trust quotes
 data/derived/pe.json       Process graph, variants and event-level CO2e from the event log
+data/derived/ops.json      One row per trip: employee, the five booking rules it breaks, avoidable tCO2e
 data/raw/                  Source CSVs (not committed; see below)
 pipeline/                  Python and Node scripts that rebuild everything above
 ```
@@ -49,6 +49,7 @@ The app reads the data pool tables directly. Nothing is modelled or calibrated.
 pip install -r requirements.txt
 python pipeline/load_data.py      # loads and reconciles the five tables
 python pipeline/aggregate.py      # writes data/derived/data.json
+python pipeline/operate.py        # writes data/derived/ops.json
 python pipeline/process_log.py    # writes data/derived/pe.json
 python pipeline/assemble.py       # inlines everything into index.html
 ```
@@ -59,7 +60,8 @@ python pipeline/assemble.py       # inlines everything into index.html
 
 Every tCO2e figure is a value in the source tables. The totals are 232,981 t: 226,485 t transport (`LEGS.Leg_CO2e`, departure plus return) and 6,496 t hotels (`CASES.Hotel_CO2e`).
 
-- **Policy savings** use the pipeline's own alternatives on each leg. Cabin saving is `Leg_CO2e − Alt_Economy_Leg_CO2e` (76,976 t, equal to `CASES.CabinCapSaving_CO2e`); rail saving is `Leg_CO2e − Alt_Rail_Leg_CO2e` on corridor flights.
+- **Policy savings** use the pipeline's own alternatives on each leg. Cabin saving is `Leg_CO2e − Alt_Economy_Leg_CO2e` (76,976 t, equal to `CASES.CabinCapSaving_CO2e`); rail saving is the remaining seat's carbon minus `Alt_Rail_Leg_CO2e` on corridor flights. Policies apply in order (economy, then rail, then video, then the long-haul budget), so the four add up exactly to the total cut: 76,976 + 1,262 + 17,410 + 12,152 = 107,800 t (46.3%).
+- **Booking rules** (Enforce) per trip: lead time (`CASES.OutOfPolicy`), a premium flight, an internal meeting flown, a corridor flight, and a long-haul trip booked after its unit's monthly budget was used (budget = Jan–Jun 2024 monthly average minus 10%, in booking order from `ACTIVITIES`). 42,973 trips break at least one: 3,875 High (3+ rules), 13,509 Medium, 25,589 Low.
 - **Cabin dollars** are premium leg cost × (1 − 1 / 2.5), directional: $72,533,278. The 2.5 is the Celonis `premium_fare_multiple`, set in `pipeline/common.py`.
 - **Event carbon** is `ACTIVITIES.Event_CO2e`. Departure and return carbon sit on the travel events, hotel carbon on Book Lodging, and carbon with no matching travel event is "Held at booking" (37,264 t, 16.0%, on 33,428 trips).
 - **Long haul** is a flight over 3,700 km by `distance_km`: 60,390 legs on 51,873 trips. A great-circle recount from `DIM_CITY` gives the same counts.

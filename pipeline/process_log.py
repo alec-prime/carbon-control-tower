@@ -34,7 +34,12 @@ def conf(s):
         except ValueError: return False
     return True
 t['conf'] = seq.map(conf).astype(int); print('conformance', t.conf.mean())
-out = dict(ACT=ACT, EDGES=EDGES, VAR=VAR, NVAR=int(len(vc)), DOM=DOM, DOMN=int(vc.iloc[0]), CONF={int(k): int(v) for k, v in t.groupby('cell').conf.sum().items()},
+def bookfirst(s):
+    ev = s.split('|')
+    return 'Book Mode of Transportation' in ev and 'Submit Travel Request' in ev and ev.index('Book Mode of Transportation') < ev.index('Submit Travel Request')
+BOOKFIRST = float(seq.map(bookfirst).mean()); print('booked before request', BOOKFIRST)
+TOP2 = float(vc.head(2).sum() / len(t))
+out = dict(BOOKFIRST=BOOKFIRST, TOP2=TOP2, ACT=ACT, EDGES=EDGES, VAR=VAR, NVAR=int(len(vc)), DOM=DOM, DOMN=int(vc.iloc[0]), CONF={int(k): int(v) for k, v in t.groupby('cell').conf.sum().items()},
     HELD=round(float(held.Event_CO2e.sum() / tot_kg * 100), 1), HELDT=int(held.TripID.nunique()), NODEP=int(t.dep.isna().sum()), EVT=round(float(tot_kg / 1000)),
     MEDB=[round(float(t[t.OutOfPolicy == 'Yes'].bl.median()), 2), round(float(t[t.OutOfPolicy == 'No'].bl.median()), 2)])
 json.dump(out, open(os.path.join(OUT, 'pe.json'), 'w'), separators=(',', ':'))

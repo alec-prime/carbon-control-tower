@@ -25,7 +25,9 @@ fl['isM'] = ((fl.km >= MID_HAUL_KM) & (fl.km <= LONG_HAUL_KM)).astype(int); fl['
 fl['premkg'] = fl.kg * fl.isP; fl['upl'] = fl.kg - fl.econkg; fl['lhkg'] = fl.kg * fl.isL; fl['corrkg'] = fl.kg * fl.isC
 fl['k1'] = fl.lhkg; fl['k2'] = fl.kg * fl.isM; fl['k3'] = fl.kg * fl.isS
 fl['cdiff'] = np.where(fl.isP == 1, fl.TripCosts * (1 - 1 / FARE_MULT), 0)   # directional: premium fare minus the economy fare it implies
-tf = fl.groupby('TripID').agg(flegs=('one', 'sum'), prem=('isP', 'sum'), lhlegs=('isL', 'sum'), corrlegs=('isC', 'sum'), fkg=('kg', 'sum'), premkg=('premkg', 'sum'), upl=('upl', 'sum'),
+fl['cs'] = np.where(fl.isP == 1, fl.kg - fl.econkg, 0)                          # economy-first: cabin saving on premium legs
+fl['rs'] = np.where(fl.isC == 1, np.where(fl.isP == 1, fl.econkg, fl.kg) - fl.trainkg, 0)   # then rail on corridor legs, from the economy seat
+tf = fl.groupby('TripID').agg(cs=('cs', 'sum'), rs=('rs', 'sum'), flegs=('one', 'sum'), prem=('isP', 'sum'), lhlegs=('isL', 'sum'), corrlegs=('isC', 'sum'), fkg=('kg', 'sum'), premkg=('premkg', 'sum'), upl=('upl', 'sum'),
     lhkg=('lhkg', 'sum'), corrkg=('corrkg', 'sum'), b1=('isL', 'sum'), b2=('isM', 'sum'), b3=('isS', 'sum'), k1=('k1', 'sum'), k2=('k2', 'sum'), k3=('k3', 'sum'), cabdol=('cdiff', 'sum'))
 t = t.join(tf, on='TripID').fillna({c: 0 for c in tf.columns})
 t['tkg'] = t.Transportation_CO2e; t['hkg'] = t.Hotel_CO2e; t['tot'] = t.Total_CO2e; t['nonfkg'] = t.tkg - t.fkg
@@ -96,7 +98,7 @@ FACTS = dict(trips=int(len(t)), legs=int(len(l)), events=int(len(e)), legsT=chk[
     sameRoute=float((prem.AltEconomyBasis == 'Same route economy factor').mean()), fareMult=FARE_MULT, regions={r: float(t[t.reg == r].tot.sum() / 1000) for r in R})
 out = dict(MONTHS=MONTHS, NM=NMO, R=R, BU=BU, P=P, M=M, cells=cells, RT=rmeta, routes=routes, CS=cmeta, corridors=corridors, SG=smeta, pseg=pseg, breach=breach, variants=variants, FACTS=FACTS)
 json.dump(out, open(os.path.join(OUT, 'data.json'), 'w'), separators=(',', ':'), default=float)
-t[['TripID', 'book', 'dep', 'bl', 'appr', 'mo', 'cell', 'tot', 'hkg', 'nm2', 'OutOfPolicy', 'ri', 'bi', 'pi', 'lh']].to_pickle(os.path.join(TMP, 'tripx.pkl'))
+t[['TripID', 'book', 'dep', 'bl', 'appr', 'mo', 'cell', 'tot', 'hkg', 'nm2', 'OutOfPolicy', 'ri', 'bi', 'pi', 'lh', 'oop', 'prem', 'flegs', 'internal', 'intflown', 'corrlegs', 'cs', 'rs', 'score']].to_pickle(os.path.join(TMP, 'tripx.pkl'))
 print('data.json KB', os.path.getsize(os.path.join(OUT, 'data.json')) // 1024, '| cells', len(cells), 'pseg', len(pseg), 'routes', len(routes))
 print('total t', t.tot.sum() / 1000, '| transport', t.tkg.sum() / 1000, '| hotel', t.hkg.sum() / 1000)
 print(t.groupby('reg').tot.sum().div(1000).round(0).to_dict())
