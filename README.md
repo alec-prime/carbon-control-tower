@@ -8,18 +8,17 @@ A standalone web application, styled after the Celonis platform, for decarbonizi
 
 ## The story
 
-One app, two packages. **Data Exploration** shows the data as booked, where the only policy applied is the lead-time rule coded in Celonis. The **Policy Simulator** at the end of it is the door into the **Carbon Control Tower**, a simulated 2025 in which the chosen policies are live. A switch in the header moves between the two; filters (region, business unit, purpose, booking month) apply across every view.
+One app, two packages. **Data Exploration** shows the data as booked, where the only policy applied is the lead-time rule coded in Celonis. Its **Policy Simulator** is the only way into the **Carbon Control Tower**: set the policies, the 2030 target and the adherence improvement, then press Enter. The Tower is a simulated 2025 with those settings live; its banner links back to the simulator. Filters (region, business unit, purpose, booking month) apply across every view.
 
 | Package | Dashboard | What it shows |
 |---|---|---|
 | Data Exploration | Emissions Overview | The original first dashboard, region with the destination map, business unit and purpose, transport mode. |
 | | Process Explorer | Process and variant explorers, compliance with the lead-time rule (96.4% of breaches approved anyway), lead time by days booked ahead and by unit. |
-| | Policy KPIs | How big each problem is today: premium seats, internal meetings in person, flights where rail runs, long haul by BU. |
-| | Policy Simulator | Pick the policies to enact, the 2030 target (default 40%) and the adherence improvement (default 93%), see the projected cut, then enter the Control Tower. |
+| | Policy Simulator | **Policy settings**: the four policies to enact, the 2030 target (default 40%), the adherence improvement (default 93%) and the Enter button. **Policy KPIs** and one tab per policy: how big each problem is today. The simulator only applies settings; results are reported in the Tower. |
 | | Data Trust | Totals reconcile across tables; long haul recounts from coordinates. |
 | Carbon Control Tower | Executive Summary | This month and year to date against budget, process compliance. |
 | | Process Adherence | Alert inbox (new alerts in the live window, Sep–Nov 2025) and company → unit → employee adherence to the enacted rules. |
-| | Policy Impact | Carbon saved by each policy against 2024, by unit and month, and adherence by rule. |
+| | Policy Impact | Carbon saved by each policy against 2024, the adherence needed to reach the target, impact by unit and month, adherence by rule. |
 | | How This Is Simulated | The method below, with the scenario and its results. |
 
 ### How the Control Tower data is simulated
