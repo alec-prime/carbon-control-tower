@@ -481,11 +481,11 @@ const IC={pie:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/>',flow:'<rect
 const VIEWS={
   overview:{pkg:'explore',t:'Emissions Overview',ic:'pie',q:'Where is the carbon today?',tabs:['Emissions overview','Region','Business Unit','Transportation Mode']},
   process:{pkg:'explore',t:'Process Explorer',ic:'flow',q:'How do trips get booked, and does the lead-time rule hold?',tabs:['Process explorer','Booking lead time']},
-  sim:{pkg:'explore',t:'Policy Simulator',ic:'sim',q:'Set the policies, the target and adherence, then enter the Control Tower',tabs:['Policy settings','Policy KPIs','Premium seats','Internal meetings in person','Flights where rail runs','Long haul by BU']},
+  sim:{pkg:'explore',t:'Policy Simulator',ic:'sim',q:'Set the policies, the target and adherence, then enter the Control Tower',tabs:['Policy settings']},
   trust:{pkg:'explore',t:'Data Trust',ic:'shield',q:'Can we believe the numbers?',tabs:['Data Trust']},
   exec:{pkg:'tower',t:'Executive Summary',ic:'gauge',q:'Are we on target this month and this year?',tabs:['Executive summary']},
   adherence:{pkg:'tower',t:'Process Adherence',ic:'bell',q:'Which bookings break policy, and who breaks it?',tabs:['Alert inbox','Company, unit and employee adherence']},
-  impact:{pkg:'tower',t:'Policy Impact',ic:'drop',q:'The four policy KPIs: 2024 as booked vs 2025',tabs:['Policy impact']},
+  impact:{pkg:'tower',t:'Policy Impact',ic:'drop',q:'The four policy KPIs: 2024 as booked vs 2025',tabs:['Overview','Premium seats','Internal meetings in person','Flights where rail runs','Long haul by BU']},
   method:{pkg:'tower',t:'How This Is Simulated',ic:'book',q:'Where the simulated 2025 data comes from',tabs:['Simulation method']}};
 const PKG={explore:{n:'Data Exploration',home:'overview'},tower:{n:'Carbon Control Tower',home:'exec'}};
 /* Demo clock. Data Exploration: the extract is complete through Nov 2024. Control Tower: today = 30 Nov 2025, Sep-Nov 2025 is live. */
@@ -561,11 +561,12 @@ function vExec0(view){
   for(let i=0;i<NT;i++){if(!tripIn(i,{m:1}))continue;const m=cellOf(i).mo;kg[m]+=TR.kg[i];
     sv[m]+=savedKg(i);if(tier(i)){al[m]++;if(dec(i))decd[m]++;else open[m]++}}
   const net=kg.map((v,m)=>v-sv[m]);
-  const T=SIMSET.target,tgt=x=>SIMR.bm[x]/1000*(1-T/100);   // monthly budget: the same month of 2024, as booked, less the 2030 target cut
+  // yearly goal: 2024 as booked (Jan-Nov, scaled to 12 months) less the target cut; it accrues evenly, so the monthly budget is a twelfth of it
+  const T=SIMSET.target,B24=TW_MO.reduce((a,x)=>a+SIMR.bm[x],0)/1000*12/11,GOAL=B24*(1-T/100),tgt=x=>GOAL/12;
   const m=F.m>=1&&F.m<=11?F.m:11;
   const mb=tgt(m),mName=MON(m),mt=net[m]/1000,va=mt/mb-1;
   const YM=TW_MO,upto=YM.filter(x=>x<=m);const ytd=upto.reduce((a,x)=>a+net[x],0)/1000;
-  const ytdT=upto.reduce((a,x)=>a+tgt(x),0),ytdB=upto.reduce((a,x)=>a+SIMR.bm[x],0)/1000;
+  const ytdT=upto.reduce((a,x)=>a+tgt(x),0),PROJ=ytd/upto.length*12;
   const AL=upto.reduce((a,x)=>a+al[x],0),DEC=upto.reduce((a,x)=>a+decd[x],0),OPEN=upto.reduce((a,x)=>a+open[x],0);
   // carbon in the month by policy category: what each policy still broken adds on top of the in-policy trip
   const cat={E:0,V:0,R:0,B:0,T:0};for(let i=0;i<NT;i++){if(!ex(i)||cellOf(i).mo!==m||ACT[i]==='decline')continue;const k=TR.kg[i],rb=ACT[i]==='rebook';cat.T+=k-(rb?avoidKg(i):0);if(rb)continue;
@@ -577,7 +578,7 @@ function vExec0(view){
   `<div style="display:grid;grid-template-columns:1fr 1.8fr;gap:12px">
     ${card('Monthly emissions vs target',`<span style="font-size:24px">${fmt(mt)} / ${fmt(mb)} t <span class="${va>0?'over':'under'}">(${sign(va)})</span></span>`,'','',
       `<div id="c1"></div>`)}
-    ${card('Year-to-date emissions vs target',`<span style="font-size:24px">${fmt(ytd)} / ${fmt(ytdT)} t <span class="${ytd>ytdT?'over':'under'}">(${sign(ytd/ytdT-1)})</span></span>`,'','',`<div id="c2"></div>`)}
+    ${card(`Trending to the ${YR()} goal`,`<span style="font-size:24px">${fmt(PROJ)} / ${fmt(GOAL)} t <span class="${PROJ>GOAL?'over':'under'}">(${sign(PROJ/GOAL-1)})</span></span>`,'',`projected for the year vs the yearly goal (−${T}% on 2024)`,`<div id="c2"></div>`)}
     <div style="grid-column:1 / -1">${card(`Process compliance`,'','','',
       `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 0 6px"><span class="cs" style="margin:0">Share of bookings raising an alert, by business unit</span><div class="legend2" id="c4leg" style="margin:0"></div></div><div id="c4"></div>`)}</div>
   </div>
@@ -586,7 +587,8 @@ function vExec0(view){
   // size the charts to the window: measure everything except the charts once, give the rest to the charts
   const FIX=p.getBoundingClientRect().bottom;EXH=()=>{const av=Math.max(280,innerHeight-FIX-14-(TOWER?78:0));return {top:Math.round(Math.min(320,av*.56)),bot:Math.round(Math.min(300,av*.44))}};
   mount($('#c1'),(c,W)=>donutOut(c,W,cats,mtKg,mb*1000));
-  mount($('#c2'),(c,W)=>ytdLines(c,W,upto.map(x=>MON(x).slice(0,3)),upto.map(x=>net[x]/1000),upto.map(x=>tgt(x))));
+  let cu=0;const actC=upto.map(x=>cu+=net[x]/1000),M12=[...TW_MO,12];
+  mount($('#c2'),(c,W)=>ytdBurn(c,W,M12.map(x=>['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x-1]),actC,M12.map((x,k)=>GOAL*(k+1)/12),GOAL,PROJ));
   // bookings raising an alert per month by business unit, Jan-Nov 2025: top 5 units by volume, the rest grouped
   const BM=TW_MO,NB=DATA.BU.length,cnt=BM.map(()=>Array(NB).fill(0)),trM=Array(BM.length).fill(0);
   for(let i=0;i<NT;i++){if(!ex(i))continue;const c=cellOf(i),k=BM.indexOf(c.mo);if(k<0)continue;trM[k]++;if(tier(i))cnt[k][c.bi]++}
@@ -656,6 +658,20 @@ function glidePath(c,W,B,y1,T){const Ys=['Baseline',2024,2025,2026,2027,2028,202
   const over=y1>v[1];el('line',{x1:X(1),x2:X(1),y1:Y(v[1]),y2:Y(y1),stroke:over?'#F26A4B':'#0E7A4C','stroke-width':2,'stroke-dasharray':'3 3'},svg);
   const d=el('circle',{cx:X(1),cy:Y(y1),r:7,fill:over?'#F26A4B':'#0E7A4C'},svg);bindTip(d,`<b>2024, heading for</b><br>${fmt(y1)} t vs budget ${fmt(v[1])} t`);
   const l=el('text',{x:X(1)+12,y:Y(y1)+4,'font-size':12,'font-weight':700,fill:over?'#B23A1E':'#0E7A4C'},svg);l.textContent=`2024: ${fmt(y1)} t`}
+/* year to date: running total against the yearly goal, with the year-end projection at the year-to-date run rate */
+function ytdBurn(c,W,ms,act,bud,goal,proj){const h=EXH().top-10,pad={l:56,r:92,t:14,b:24};const svg=el('svg',{width:W,height:h},c);const iw=W-pad.l-pad.r,ih=h-pad.t-pad.b;
+  const n=act.length,fc=ms.map((_,k)=>k<n-1?null:k===n-1?act[n-1]:proj);
+  const mv=Math.max(goal,proj,...act)*1.06,pw=Math.pow(10,Math.floor(Math.log10(mv)))/2,mx=Math.ceil(mv/pw)*pw;const X=k=>pad.l+iw*k/(ms.length-1),Y=v=>pad.t+ih-ih*v/mx;
+  for(let i=0;i<=4;i++){const v=mx*i/4;el('line',{x1:pad.l,x2:pad.l+iw,y1:Y(v),y2:Y(v),stroke:'#EEEFF5'},svg);const t=el('text',{x:pad.l-8,y:Y(v)+3.5,'text-anchor':'end','font-size':10.5,fill:'#4B5772'},svg);t.textContent=fk(v)}
+  ms.forEach((m,k)=>{const t=el('text',{x:X(k),y:h-6,'text-anchor':'middle','font-size':10.5,fill:'#4B5772'},svg);t.textContent=m});
+  const ln=(v,col,d,w)=>{let p='',pen=0;v.forEach((u,k)=>{if(u==null){pen=0;return}p+=(pen?'L':'M')+X(k)+','+Y(u);pen=1});el('path',{d:p,fill:'none',stroke:col,'stroke-width':w,'stroke-dasharray':d||''},svg)};
+  ln(bud,'#0F1F42','6 4',2);ln(fc,'#2F49F6','4 4',2.5);ln(act,'#2F49F6','',3);
+  bud.forEach((u,k)=>{const ci=el('circle',{cx:X(k),cy:Y(u),r:6,fill:'transparent'},svg);bindTip(ci,`<b>${ms[k]} ${YR()} · goal path</b><br>${fmt(u)} t by month end`)});
+  act.forEach((u,k)=>{const ci=el('circle',{cx:X(k),cy:Y(u),r:4,fill:'#2F49F6'},svg);const d=u-bud[k];bindTip(ci,`<b>${ms[k]} ${YR()} · year to date</b><br>${fmt(u)} t vs ${fmt(bud[k])} t on the goal path<br>${d>=0?'+':'−'}${fmt(Math.abs(d))} t`)});
+  const ok=proj<=goal,pe=el('circle',{cx:X(ms.length-1),cy:Y(proj),r:6,fill:'#fff',stroke:ok?'#0E7A4C':'#F26A4B','stroke-width':2.5},svg);bindTip(pe,`<b>Projected for ${YR()}</b><br>${fmt(proj)} t vs goal ${fmt(goal)} t`);
+  const lab=(y,txt,col,wt)=>{const t=el('text',{x:X(ms.length-1)+10,y,'font-size':11,'font-weight':wt,fill:col},svg);t.textContent=txt};
+  let yg=Y(goal)+4,yp=Y(proj)+4;if(Math.abs(yg-yp)<26){if(yp>=yg)yp=yg+26;else yg=yp+26}
+  lab(yg-6,'Yearly goal','#0F1F42',700);lab(yg+7,fmt(goal)+' t','#0F1F42',400);lab(yp-6,'Projected',ok?'#0E7A4C':'#B23A1E',700);lab(yp+7,fmt(proj)+' t',ok?'#0E7A4C':'#B23A1E',400)}
 function burnup(c,W,ms,act,nAct,rate,srate,mb,golive){const h=250,pad={l:56,r:16,t:16,b:24};const svg=el('svg',{width:W,height:h},c);const iw=W-pad.l-pad.r,ih=h-pad.t-pad.b;
   const last=act[nAct-1],fc=ms.map((m,k)=>k<nAct-1?null:last+rate*(k-nAct+1)),fp=ms.map((m,k)=>k<nAct-1?null:last+srate*(k-nAct+1)),bu=ms.map((m,k)=>mb*(k+1));
   const mv=Math.max(...fc.filter(v=>v!=null),bu[11])*1.05,pw=Math.pow(10,Math.floor(Math.log10(mv)))/2,mx=Math.ceil(mv/pw)*pw;const X=k=>pad.l+iw*k/(ms.length-1),Y=v=>pad.t+ih-ih*v/mx;
@@ -802,63 +818,6 @@ function waterfall(c,W,B,steps,S,T,tp,lab=['Today','With all four']){const h=330
   if(T==null)return;
   el('line',{x1:pad.l,x2:pad.l+iw,y1:Y(T),y2:Y(T),stroke:'#0F1F42','stroke-width':1.5,'stroke-dasharray':'6 4'},svg);const tt=el('text',{x:pad.l+iw+8,y:Y(T)-3,'font-size':11,'font-weight':700,fill:'#0F1F42'},svg);tt.textContent=`${tp}% target`;const t2=el('text',{x:pad.l+iw+8,y:Y(T)+12,'font-size':11,fill:'#4B5772'},svg);t2.textContent=fmt(T)+' t'}
 
-/* ============================== 2 POLICY KPIs ============================== */
-function buRows(n=6){const byB=groupBy('bi');return Object.entries(byB).map(([i,o])=>({i:+i,name:DATA.BU[i],...o})).sort((a,b)=>b.trips-a.trips).slice(0,n)}
-const BUFOOT='<div class="note" style="margin-top:8px">Top 6 of 14 units by trips. Every unit sits within the same range.</div>';
-function kcard(eb,hd,a,b,al,bl){return `<div class="card kc"><div class="eb">${eb}</div><div class="hd">${hd}</div><div class="lab">${al}</div><div class="row"><div class="tr"><i style="width:${a}%;background:var(--act)"></i></div><span class="pv">${a.toFixed(1)}%</span></div><div class="lab">${bl}</div><div class="row"><div class="tr"><i style="width:${b}%;background:var(--blue)"></i></div><span class="pv">${b.toFixed(1)}%</span></div></div>`}
-function ruleTile(k,l){let n=0,kg=0;for(let i=0;i<NT;i++)if(tripIn(i)&&rule(i,k)){n++;kg+=TR.kg[i]}return {l,v:fmt(n),s:`${fmt(kg/1000)} tCO2e on these trips`}}
-function vKpis(view,tab){
-  const s=agg(),lh=agg(x=>x.lh);let html='';
-  if(tab===0){
-    html=head('Policy KPIs: how big is each problem today?',`Today's problems, as booked. Each one is answered by a policy on ${goLink('Policy settings','sim:0')}`)+
-    `<div class="legend2" style="margin:0"><span><i style="background:var(--act)"></i>Share of activity</span><span><i style="background:var(--blue)"></i>Share of carbon</span><span>Same 0–100% scale on every chart</span></div>
-    <div class="g4">${kcard('Premium cabins',fmt(s.prem)+' premium flight legs',s.prem/s.flegs*100,s.premkg/s.fkg*100,'of flight legs','of leg emissions')}
-    ${kcard('Internal meetings in person',fmt(s.internal)+' internal trips',s.internal/s.trips*100,s.intkg/s.tot*100,'of trips','of total tCO2e')}
-    ${kcard('Flights where rail runs',fmt(s.corrlegs)+' corridor flight legs',s.corrlegs/s.flegs*100,s.corrkg/s.fkg*100,'of flight legs','of flight tCO2e')}
-    ${kcard('Long-haul flights',`${fmt(lh.trips)} long-haul trips · ${pct(lh.tot,s.tot)} of tCO2e · ${fmt(s.lhlegs)} legs over 3,700 km`,s.lhlegs/s.flegs*100,s.lhkg/s.fkg*100,'of flight legs','of flight tCO2e')}</div>
-    ${(()=>{const {all:o}=tstats(i=>tripIn(i));return `<div class="card"><div class="ct">If each policy were a booking rule</div><div class="cs">Today only lead time is a rule. Policy settings turns the other four on, and the Control Tower checks every booking against them.</div>${table([{h:'Rule'},{h:'What it asks'},{h:'Trips that would break it',r:1},{h:'Share passing',r:1},{h:'tCO2e on breaking trips',r:1}],RULES.map((r,k)=>[`<b>${r.k}</b> · ${r.n}${k?'':' <span class="note">in force today</span>'}`,`<span class="note">${r.d}</span>`,fmt(o.r[k]),pct(o.n-o.r[k],o.n),fmt(o.rkg[k]/1000)]))}</div>`})()}
-    <div class="card"><div class="ct">Policy breaches by business unit</div>${table([{h:'Business unit'},{h:'Trips',r:1},{h:'Premium % flights',r:1},{h:'Internal % trips',r:1},{h:'Corridor / 100 trips',r:1},{h:'Long haul / 100 trips',r:1}],
-      buRows().map(b=>[b.name,fmt(b.trips),pct(b.prem,b.flegs),pct(b.internal,b.trips),(b.corrlegs/b.trips*100).toFixed(1),(b.lhlegs/b.trips*100).toFixed(1)]))}${BUFOOT}</div>
-    <div class="foot2">Carbon figures overlap (most premium legs are also long haul), so never add the four. Counts are legs, each including its return.</div>`;
-  } else if(tab===1){
-    html=head('Premium cabins','Answered by the policy <b>Economy instead of premium</b> on Policy settings.')+
-    tiles([{l:'Premium flight legs',v:fmt(s.prem),s:pct(s.prem,s.flegs)+' of flights'},{l:'Share of leg emissions',v:pct(s.premkg,s.fkg)},{l:'Uplift over economy',v:fmt(s.upl/1000),s:'tCO2e · '+pct(s.upl,s.tot,0)+' of the footprint',hl:1},ruleTile(1,'Premium bookings')])+
-    `<div class="g2"><div class="card"><div class="ct">Premium seats: share of flights and emissions</div><div class="legend2"><span><i style="background:var(--act)"></i>Flight legs</span><span><i style="background:var(--blue)"></i>Leg emissions</span></div>
-      ${shareBars([['Premium · legs',s.prem/s.flegs*100,'act'],['Premium · emissions',s.premkg/s.fkg*100,'co2'],['Economy · legs',(1-s.prem/s.flegs)*100,'act'],['Economy · emissions',(1-s.premkg/s.fkg)*100,'co2']])}</div>
-    <div class="card"><div class="ct">Premium carbon by business unit</div>${table([{h:'Business unit'},{h:'Premium legs',r:1},{h:'% of flights',r:1},{h:'Uplift tCO2e',r:1}],buRows().map(b=>[b.name,fmt(b.prem),pct(b.prem,b.flegs),fmt(b.upl/1000)]))}${BUFOOT}</div></div>
-    <div class="foot2">Uplift = the leg's tCO2e minus an economy seat on the same route.</div>`;
-  } else if(tab===2){
-    const ra=Object.entries(routeAgg()).map(([i,o])=>({name:DATA.RT[i][0].replace(' → ',' to '),km:DATA.RT[i][1],...o})).filter(r=>r.ni>0).map(r=>({...r,tkm:r.ni*r.km*2})).sort((a,b)=>b.tkm-a.tkm);
-    const allKm=ra.reduce((a,b)=>a+b.tkm,0);const two=ra.slice(0,2).reduce((a,b)=>a+b.tkm,0);
-    const med=(()=>{const arr=[...ra].sort((a,b)=>a.km-b.km);const half=arr.reduce((a,b)=>a+b.ni,0)/2;let c=0;for(const r of arr){c+=r.ni;if(c>=half)return r.km}return 0})();
-    html=head('Internal meetings held in person','Answered by the policy <b>Internal meetings held virtually</b> on Policy settings.')+
-    tiles([{l:'Internal trips',v:fmt(s.internal),s:`${pct(s.internal,s.trips)} of trips · ${pct(s.intlh,s.internal,0)} include a long-haul leg`},{l:'Internal trip tCO2e',v:fmt(s.intkg/1000),s:pct(s.intkg,s.tot)+' of total tCO2e',hl:1},(()=>{const b=agg(inBase,{m:1}),c=agg(inCur,{m:1});const d=(c.internal/c.trips-b.internal/b.trips)*100;return {l:'Share change vs baseline',v:(d>=0?'+':'')+d.toFixed(1)+' pts',s:`${pct(c.internal,c.trips)} Sep–Nov vs ${pct(b.internal,b.trips)} Jan–Jun 2024`}})(),ruleTile(2,'Internal trips flown')])+
-    `<div class="g2"><div class="card"><div class="ct">Internal routes by distance</div><div class="cs">Internal routes ranked by total km traveled = trips × round-trip distance. Top 10 of ${ra.length}; ${(allKm/1e6).toFixed(1)}M km in all. Median trip ${fmt(med)} km each way.</div>
-      ${table([{h:'Route'},{h:'Total km, millions',r:1},{h:'trips × km each way',r:1}],ra.slice(0,10).map(r=>[r.name,(r.tkm/1e6).toFixed(1)+'M',`${fmt(r.ni)} × ${fmt(r.km)}`]))}</div>
-    <div class="card"><div class="ct">Internal travel by business unit</div>${table([{h:'Business unit'},{h:'Internal trips',r:1},{h:'% of trips',r:1},{h:'tCO2e',r:1}],buRows().map(b=>[b.name,fmt(b.internal),pct(b.internal,b.trips),fmt(b.intkg/1000)]))}${BUFOOT}</div></div>
-    <div class="foot2">In-person internal trips only. Virtual meetings are not in the data, so this is the size of the gap, not an adoption rate.</div>`;
-  } else if(tab===3){
-    const cs={};DATA.corridors.forEach(([c,si,f,tn])=>{if(!inF(CBY[c]))return;const o=cs[si]||(cs[si]={f:0,t:0});o.f+=f;o.t+=tn});
-    const crow=Object.entries(cs).map(([i,o])=>({name:DATA.CS[i][0],km:DATA.CS[i][1],...o})).sort((a,b)=>b.f-a.f);
-    const tf=crow.reduce((a,b)=>a+b.f,0),tt=crow.reduce((a,b)=>a+b.t,0),km=crow.reduce((a,b)=>a+b.f*b.km*2,0);const top=crow[0]||{name:'–',f:0,t:0};const bu=buRows();
-    html=head('Flights where rail already runs','Answered by the policy <b>Rail on proven corridors</b> on Policy settings.')+
-    tiles([{l:'Corridor flight legs',v:fmt(tf),s:`${(km/1.609/1e6).toFixed(1)}M mi · ${(km/1e6).toFixed(1)}M km`},{l:'Corridor flight tCO2e',v:fmt(s.corrkg/1000),s:pct(s.corrkg,s.fkg,1)+' of flight tCO2e'},{l:'Rail share on corridors',v:pct(tt,tt+tf),s:fmt(tt)+' train legs',hl:1},ruleTile(3,'Trips with a corridor flight')])+
-    `<div class="g2"><div class="card"><div class="ct">Corridors: flights vs trains</div><div class="cs">Routes under 1,200 km where our travelers already take the train</div>
-      ${table([{h:'Corridor'},{h:'km',r:1},{h:'Flights',r:1},{h:'Trains',r:1},{h:'Rail share',r:1}],crow.map(r=>[r.name,fmt(r.km),fmt(r.f),fmt(r.t),pct(r.t,r.t+r.f,0)]))}</div>
-    <div class="card"><div class="ct">Corridor flights by business unit</div>${table([{h:'Business unit'},{h:'Corridor flights',r:1},{h:'Per 100 trips',r:1}],bu.map(b=>[b.name,fmt(b.corrlegs),(b.corrlegs/b.trips*100).toFixed(1)]))}${BUFOOT}</div></div>
-    <div class="foot2">Corridor = a route under 1,200 km with at least one train leg in our own bookings. ${MC.length?`${MC[0][0]} (${fmt(MC[0][1])} train legs at about ${fmt(MC[0][2])} km) sits outside the threshold; `:''}see Data Trust.</div>`;
-  } else {
-    const bu=buRows(14);const top=bu.slice(0,6);
-    html=head('Long-haul flying by business unit')+
-    tiles([{l:'Long-haul flight legs',v:fmt(s.lhlegs),s:`${pct(s.lhlegs,s.flegs)} of flights · ${(s.lhlegs/s.trips*100).toFixed(1)} per 100 trips`},{l:'Long-haul tCO2e',v:fmt(s.lhkg/1000),s:'flight legs over 3,700 km'},{l:'Share of leg emissions',v:pct(s.lhkg,s.fkg),hl:1},ruleTile(4,'Long-haul trips over unit budget')])+
-    `<div class="card"><div class="ct">Long-haul share by business unit</div>
-      ${(()=>{const L=groupBy('bi',x=>x.lh);const rows=top.map(b=>{const l=L[b.i]||{trips:0,tot:0};return [b.name,fmt(b.trips),fmt(l.trips),pct(l.trips,b.trips,0),fmt(l.tot/1000),pct(l.tot,b.tot,0)]});rows.push(Object.assign([`All ${bu.length} units`,fmt(s.trips),fmt(lh.trips),pct(lh.trips,s.trips),fmt(lh.tot/1000),pct(lh.tot,s.tot)],{_cls:'tot'}));
-        return table([{h:'Business unit'},{h:'Trips',r:1},{h:'Long-haul trips',r:1},{h:'Long-haul share of trips',r:1},{h:'Long-haul trip tCO2e',r:1},{h:'Long-haul trip share of tCO2e',r:1}],rows)})()}</div>
-    <div class="card"><div class="ct">Long-haul legs: change vs baseline</div>${(()=>{const B=groupBy('bi',inBase,{m:1}),C=groupBy('bi',inCur,{m:1});return table([{h:'Business unit'},{h:'Long-haul legs',r:1},{h:'Share',r:1},{h:'Per 100 trips',r:1},{h:'Change vs baseline, per 100 trips',r:1}],top.map(b=>{const x=B[b.i],y=C[b.i];const d=x&&y?y.lhlegs/y.trips*100-x.lhlegs/x.trips*100:0;return [b.name,fmt(b.lhlegs),pct(b.lhlegs,s.lhlegs),(b.lhlegs/b.trips*100).toFixed(1),`<span class="${d>0.5?'warn':''}">${(d>=0?'+':'')+d.toFixed(1)}</span>`]}))})()}${BUFOOT}</div>
-    <div class="foot2">Long haul = over 3,700 km (BEIS boundary). Beijing–New Delhi (≈${fmt(FX.bdKm)} km, ${fmt(FX.bdLegs)} legs) sits just over the line. Change compares trips booked Sep–Nov 2024 with Jan–Jun 2024 (booking month from CASES).</div>`;
-  }
-  view.appendChild(page(html));
-}
 /* ============================== POLICY SIMULATOR: the door into the Control Tower ============================== */
 const CURVE={};
 function simCurve(){const k=POLS.map(p=>SIMSET[p.k]).join('');if(!CURVE[k]){const pts=[];for(let a=0;a<=100;a+=5){const R=runSim({...SIMSET,adh:a},false);pts.push([a,R.B?(R.B-R.S)/R.B*100:0])}CURVE[k]=pts}return CURVE[k]}
@@ -873,10 +832,10 @@ function adhCurve(c,W,pts,T,cur,cutNow){const h=270,pad={l:46,r:20,t:16,b:34};co
   const cross=pts.find(p=>p[1]>=T);if(cross&&T>0){const k=pts.indexOf(cross),q=pts[k-1];const a=q?q[0]+(T-q[1])/(cross[1]-q[1])*(cross[0]-q[0]):cross[0];
     el('line',{x1:X(a),x2:X(a),y1:Y(T),y2:Y(0),stroke:'#0E7A4C','stroke-dasharray':'3 3'},svg);const ct=el('text',{x:X(a)+5,y:Y(0)-6,'font-size':10.5,'font-weight':600,fill:'#0E7A4C'},svg);ct.textContent=`target reached at about ${Math.ceil(a)}%`}
   const ok=cutNow>=T;const d=el('circle',{cx:X(cur),cy:Y(cutNow),r:7,fill:ok?'#0E7A4C':'#F26A4B',stroke:'#fff','stroke-width':2},svg);bindTip(d,`<b>This scenario</b><br>${cur}% adherence improvement · ${cutNow.toFixed(1)}% below 2024`)}
-function vSim(view,tab){if(tab>0){vKpis(view,tab-1);return}const S=SIMSET;
+function vSim(view){const S=SIMSET;
   const p=page(`<div class="ph"><h2>Policy settings</h2></div>
     <div class="lede">Choose the policies to enact, the 2030 target and how much adherence improves. Entering the Control Tower moves the clock to 30 Nov 2025, with these settings live since 1 Jan 2025.</div>
-    <div class="card"><div class="eb2">1 · POLICIES TO ENACT</div><div class="tog" id="tog">${POLS.map(q=>`<div style="display:grid;grid-template-rows:1fr auto;gap:6px"><button data-k="${q.k}" class="${S[q.k]?'on':''}"><b>${q.n}<span class="sw"></span></b><small>${q.d}</small></button><a class="lnk" href="#" data-go="sim:${q.r+1}" style="font-size:11.5px;padding-left:4px">See the problem →</a></div>`).join('')}</div>
+    <div class="card"><div class="eb2">1 · POLICIES TO ENACT</div><div class="tog" id="tog">${POLS.map(q=>`<button data-k="${q.k}" class="${S[q.k]?'on':''}"><b>${q.n}<span class="sw"></span></b><small>${q.d}</small></button>`).join('')}</div>
       <div class="note" style="margin-top:8px">The lead-time rule (flights 14 days ahead, cars 7, trains 3) stays in force in every scenario.</div>
       <div class="g2" style="margin-top:16px"><div><div class="eb2">2 · 2030 TARGET</div><div class="slider"><span style="white-space:nowrap;font-weight:600">Cut</span><input type="range" id="sT" min="0" max="100" step="1" value="${S.target}"><b id="sTv">${S.target}%</b><span class="note" style="white-space:nowrap">below 2024</span></div></div>
         <div><div class="eb2">3 · ADHERENCE IMPROVEMENT</div><div class="slider"><span style="white-space:nowrap;font-weight:600">Breaches avoided</span><input type="range" id="sA" min="0" max="100" step="1" value="${S.adh}"><b id="sAv">${S.adh}%</b></div></div></div>
@@ -1029,7 +988,7 @@ function vAlert(view,i){const c=cellOf(i),A=alertList(),pos=A.L.indexOf(i),nxt=p
     <div class="lede">Booked ${dstr(TR.bk[i])} by <a class="lnk" href="#" id="empL">${empStr(TR.e[i])}</a> · ${DATA.BU[c.bi]} · departs ${DATA.R[c.ri]} · ${DATA.P[c.pi]} · ${fmt(routeKm(i))} km flight distance</div>
     <div class="rcpt"><div style="display:grid;gap:12px">
       <div class="card"><div class="ct">Rule check at booking</div>
-        ${activeRules().map(k=>[RULES[k],k]).map(([r,k])=>{const [f,d]=ruleEvidence(i,k);return `<div class="rule"><div class="ic2 ${f?'fail':'pass'}">${f?'✕':'✓'}</div><div><div class="rn">${r.n}</div><div class="rd">${d}</div></div>${f&&r.tab>=0?`<a class="lnk" href="#" data-go="sim:${r.tab+1}">See this problem as booked</a>`:f?'<span class="note">rule in force before 2025</span>':''}</div>`}).join('')}</div>
+        ${activeRules().map(k=>[RULES[k],k]).map(([r,k])=>{const [f,d]=ruleEvidence(i,k);return `<div class="rule"><div class="ic2 ${f?'fail':'pass'}">${f?'✕':'✓'}</div><div><div class="rn">${r.n}</div><div class="rd">${d}</div></div>${f&&r.tab>=0?`<a class="lnk" href="#" data-go="impact:${r.tab}">See this policy</a>`:f?'<span class="note">rule in force before 2025</span>':''}</div>`}).join('')}</div>
       <div class="card"><div class="ct">Greener option</div>${opts.length?`<div class="cs">What changes if the booking follows the rules it breaks</div>${opts.map(o=>`<div class="stat"><span>${o[0]}</span><b class="under">−${t1(o[2])} t</b></div>`).join('')}
         <div class="ba" style="grid-template-columns:90px 1fr 80px;margin-top:14px"><b>As booked</b><div class="bar"><i style="flex:1;background:var(--high)"></i></div><span class="v">${t1(kg)} t</span></div>
         <div class="ba" style="grid-template-columns:90px 1fr 80px"><b>Rebooked</b><div class="bar">${kg-av>0?`<i style="width:${(kg-av)/kg*100}%;background:var(--blue)"></i>`:''}<span class="avoid" style="flex:1">${t1(av)} t</span></div><span class="v" style="color:var(--blue)">${t1(kg-av)} t</span></div>`
@@ -1080,7 +1039,7 @@ function vAdh(view){const AR=activeRules();const {all:o}=tstats(i=>tripIn(i));co
   p.querySelectorAll('[data-trip]').forEach(a=>a.onclick=e=>{e.preventDefault();const i=+a.dataset.trip;go('adherence',0,()=>{state.en.sel=i})})}
 
 /* ============================== CONTROL TOWER: POLICY IMPACT ============================== */
-function vImpact(view){const AR=activeRules(),T=SIMSET.target;
+function vImpact(view,tab){if(tab>0){vPolicyTab(view,tab);return}const AR=activeRules(),T=SIMSET.target;
   const z=()=>({B:0,S:0,sv:[0,0,0,0],n0:0,n:0});const all=z(),byB={},byM={};
   const K24=[0,0,0,0,0],K25=[0,0,0,0,0];
   for(let i=0;i<NT;i++){const c=cellOf(i);if(c.mo<1||c.mo>11||!match(c))continue;const g=[all,byB[c.bi]||(byB[c.bi]=z()),byM[c.mo]||(byM[c.mo]=z())];
@@ -1095,12 +1054,12 @@ function vImpact(view){const AR=activeRules(),T=SIMSET.target;
       <div class="lab">2024 as booked</div><div class="row"><div class="tr"><i style="width:${a/mx*100}%;background:var(--act)"></i></div><span class="pv">${fmt(a)}</span></div>
       <div class="lab">2025 simulated</div><div class="row"><div class="tr"><i style="width:${b/mx*100}%;background:var(--blue)"></i></div><span class="pv">${fmt(b)}</span></div>
       <div class="stat" style="margin-top:10px"><span>tCO2e saved</span><b class="under">${fmt(all.sv[r-1]/1000)}</b></div>
-      <div style="margin-top:6px">${b?goLink(`${fmt(b)} alerts`,'adherence:0:'+r):'<span class="note">no alerts</span>'}</div></div>`};
+      <div style="margin-top:6px;display:flex;justify-content:space-between">${goLink('Details','impact:'+r)}${b?goLink(`${fmt(b)} alerts`,'adherence:0:'+r):'<span class="note">no alerts</span>'}</div></div>`};
   const html=head('Policy impact: the four policy KPIs','Simulated Jan–Nov 2025 against the same months of 2024, as booked.')+
     `<div class="g4">${POLS.map(kcard2).join('')}</div>`+SEC('ALL FOUR TOGETHER')+
     tiles([{l:'2024 as booked',v:fmt(all.B/1000)+' <span class="u">t</span>',s:'Jan–Nov 2024'},{l:'2025 simulated',v:fmt(all.S/1000)+' <span class="u">t</span>',s:'Jan–Nov 2025, after decisions in this session'},{l:'Cut vs 2024',v:cut.toFixed(1)+'%',hl:1},{l:`Against the ${T}% target`,v:(d>=0?'+':'−')+Math.abs(d).toFixed(1)+' pts',cls:d>=0?'good':'bad',s:d>=0?'on target':'short of target'},{l:'Trips not taken',v:fmt(all.n0-all.n),s:`${pct(all.n0-all.n,all.n0)} of trips · held by video or deferred`}])+
     `<div class="g2"><div class="card"><div class="ct">From 2024 to 2025 (t)</div><div class="cs">What each enacted policy took off; the dashed line is the ${T}% target</div><div id="iWf"></div></div>
-      <div class="card"><div class="ct">Monthly emissions: 2024 vs 2025</div><div class="cs">tCO2e by booking month</div><div id="iLn"></div><div class="legend2" style="justify-content:center"><span><i style="background:#8B8B94"></i>2024 as booked</span><span><i style="background:#0F1F42"></i>Budget</span><span><i style="background:#2F49F6"></i>2025 simulated</span></div></div></div>
+      <div class="card"><div class="ct">Monthly emissions: 2024 vs 2025</div><div class="cs">tCO2e by booking month</div><div id="iLn"></div><div class="legend2" style="justify-content:center"><span><i style="background:#8B8B94"></i>2024 as booked</span><span><i style="background:#0F1F42"></i>Yearly goal ÷ 12</span><span><i style="background:#2F49F6"></i>2025 simulated</span></div></div></div>
     <div class="card"><div class="ct">What adherence it takes</div><div class="cs">Company-wide cut vs 2024 for the enacted policies at every level of adherence improvement; the dot is this scenario</div><div id="iCv"></div></div>
     <div class="card"><div class="ct">Impact by business unit</div>${table([{h:'Business unit'},{h:'2024 tCO2e',r:1},{h:'2025 tCO2e',r:1},{h:'Cut',r:1},...P.map(q=>({h:q.sn+' saved',r:1})),{h:'Trips not taken',r:1}],
       Object.entries(byB).sort((a,b)=>b[1].B-a[1].B).map(([b,o])=>Object.assign([DATA.BU[b],fmt(o.B/1000),fmt(o.S/1000),`<span class="${(o.B-o.S)/o.B*100>=T?'under':'over'}">${pct(o.B-o.S,o.B)}</span>`,...P.map(q=>fmt(o.sv[q.r-1]/1000)),fmt(o.n0-o.n)],{_cls:+b===F.b?'sel':''})))}</div>
@@ -1110,7 +1069,32 @@ function vImpact(view){const AR=activeRules(),T=SIMSET.target;
   mount($('#iWf'),(c,W)=>waterfall(c,W,all.B/1000,P.map(q=>[q.sn,all.sv[q.r-1]/1000]),all.S/1000,all.B/1000*(1-T/100),T,['2024','2025']));
   mount($('#iCv'),(c,W)=>adhCurve(c,W,simCurve(),T,SIMSET.adh,(SIMR.B-SIMR.S)/SIMR.B*100));
   const ms=TW_MO.map(m=>MON(m).slice(0,3)),bm=TW_MO.map(m=>(byM[m]||z()).B/1000);
-  mount($('#iLn'),(c,W)=>line(c,W,{x:ms,h:300,series:[{n:'2024 as booked',v:bm,c:'#8B8B94',dash:'4 3'},{n:'Budget',v:bm.map(v=>v*(1-T/100)),c:'#0F1F42',dash:'6 4'},{n:'2025 simulated',v:TW_MO.map(m=>(byM[m]||z()).S/1000),c:'#2F49F6'}]}))}
+  mount($('#iLn'),(c,W)=>line(c,W,{x:ms,h:300,series:[{n:'2024 as booked',v:bm,c:'#8B8B94',dash:'4 3'},{n:'Monthly share of the yearly goal',v:bm.map(()=>bm.reduce((a,b)=>a+b,0)*12/11*(1-T/100)/12),c:'#0F1F42',dash:'6 4'},{n:'2025 simulated',v:TW_MO.map(m=>(byM[m]||z()).S/1000),c:'#2F49F6'}]}))}
+
+/* ============================== CONTROL TOWER: ONE TAB PER POLICY ============================== */
+function vPolicyTab(view,r){const q=POLS.find(x=>x.r===r),on=SIMSET[q.k];
+  const KL={1:'Trips with a premium seat',2:'Internal meetings flown',3:'Trips flying a rail corridor',4:'Long-haul trips over unit budget'}[r];
+  const html0=head(`${q.n}: ${KL.toLowerCase()}`,`${q.d}. Simulated Jan–Nov 2025 against the same months of 2024, as booked.`);
+  if(!on){view.appendChild(page(html0+`<div class="card empty">This policy is off in this scenario. Turn it on in ${goLink('Policy settings','sim')}</div>`));return}
+  const z=()=>({n24:0,b24:0,kg24:0,n25:0,b25:0,kg25:0,sv:0}),all=z(),byB={},byM={},rt={};
+  for(let i=0;i<NT;i++){const c=cellOf(i);if(c.mo<1||c.mo>11||!match(c))continue;const g=[all,byB[c.bi]||(byB[c.bi]=z()),byM[c.mo]||(byM[c.mo]=z())];
+    const b=(BASE_TR.f[i]>>r)&1,x=ex(i),a=x&&rule(i,r);
+    g.forEach(o=>{o.n24++;if(b){o.b24++;o.kg24+=BASE_TR.kg[i]}if(x)o.n25++;if(a){o.b25++;o.kg25+=TR.kg[i]}o.sv+=TR.sv[r-1][i]});
+    if(a){const k=TR.rt[i];const o=rt[k]||(rt[k]={n:0,kg:0});o.n++;o.kg+=TR.kg[i]}}
+  const ch=all.b24?(all.b25/all.b24-1)*100:0,ad=SIMR.would[r]?SIMR.comp[r]/SIMR.would[r]*100:0;
+  const R=Object.entries(rt).sort((x,y)=>y[1].n-x[1].n).slice(0,8);
+  const html=html0+tiles([{l:`${KL}, 2024`,v:fmt(all.b24),s:`${pct(all.b24,all.n24)} of trips · ${fmt(all.kg24/1000)} tCO2e`},
+      {l:`${KL}, 2025`,v:fmt(all.b25),s:`${pct(all.b25,all.n25)} of trips · ${fmt(all.kg25/1000)} tCO2e`,hl:1},
+      {l:'Change',v:(ch>0?'+':ch<0?'−':'')+Math.abs(ch).toFixed(0)+'%',cls:ch<=0?'good':'bad',s:'2025 vs 2024'},
+      {l:'tCO2e saved by this policy',v:fmt(all.sv/1000),cls:'good',s:'Jan–Nov 2025'},
+      {l:'Adherence',v:ad.toFixed(0)+'%',s:`of bookings that would break it · ${goLink(`${fmt(all.b25)} alerts`,'adherence:0:'+r)}`}])+
+    `<div class="g2"><div class="card"><div class="ct">${KL} by month</div><div class="cs">2024 as booked vs 2025 simulated</div><div id="pM"></div><div class="legend2" style="justify-content:center"><span><i style="background:#8B8B94"></i>2024 as booked</span><span><i style="background:#2F49F6"></i>2025 simulated</span></div></div>
+      <div class="card"><div class="ct">Where it still happens</div><div class="cs">Top routes for the ${fmt(all.b25)} bookings that still break the rule in 2025</div>
+        ${R.length?table([{h:'Route'},{h:'Bookings',r:1},{h:'tCO2e',r:1}],R.map(([k,o])=>[OPS.ROUTES[k].replace(' -> ',' → '),fmt(o.n),fmt(o.kg/1000,1)])):'<div class="empty">None.</div>'}</div></div>
+    <div class="card"><div class="ct">By business unit</div>${table([{h:'Business unit'},{h:'2024',r:1},{h:'Per 100 trips',r:1},{h:'2025',r:1},{h:'Per 100 trips',r:1},{h:'Change',r:1},{h:'tCO2e saved',r:1}],
+      Object.entries(byB).sort((x,y)=>y[1].b24-x[1].b24).map(([b,o])=>{const d=o.b24?(o.b25/o.b24-1)*100:0;return Object.assign([DATA.BU[b],fmt(o.b24),(o.b24/o.n24*100).toFixed(1),fmt(o.b25),o.n25?(o.b25/o.n25*100).toFixed(1):'–',`<span class="${d<=0?'under':'over'}">${(d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(0)}%</span>`,fmt(o.sv/1000)],{_cls:+b===F.b?'sel':''})}))}</div>`;
+  view.appendChild(page(html));
+  mount($('#pM'),(c,W)=>line(c,W,{x:TW_MO.map(m=>MON(m).slice(0,3)),h:260,series:[{n:'2024 as booked',v:TW_MO.map(m=>(byM[m]||z()).b24),c:'#8B8B94',dash:'4 3'},{n:'2025 simulated',v:TW_MO.map(m=>(byM[m]||z()).b25),c:'#2F49F6'}]}))}
 
 /* ============================== CONTROL TOWER: HOW THIS IS SIMULATED ============================== */
 function vMethod(view){const S=SIMSET,R=SIMR,AR=activeRules();
@@ -1127,7 +1111,7 @@ function vMethod(view){const S=SIMSET,R=SIMR,AR=activeRules();
         <li><b>Unit long-haul budget:</b> each unit's long-haul trips are counted in booking order; one booked after the unit has used the month's budget is deferred and its tCO2e removed. A deferred trip frees its place for a later booking.</li>
         <li><b>Lead time:</b> the trip is booked earlier. Carbon does not change: like-for-like, late bookings are no heavier.</li></ul>
       <h3>5 · Alerts and managers</h3><div>A trip that still breaks a rule is booked as is and raises an alert to the employee's manager. Managers acted on every alert raised before 16 Oct 2025 (shown as Manager decided); because adherence already sets the outcome, those decisions change no carbon. Alerts from 16 Oct to 30 Nov 2025 are simulated new alerts, open for a decision in the Alert inbox; approve, rebook or decline there and the carbon updates for this session only.</div>
-      <h3>6 · Budget</h3><div>The monthly budget is the same month of 2024, as booked, less the 2030 target (${S.target}%). Meeting it in 2025 means the policies already run at the 2030 level.</div>
+      <h3>6 · Goal</h3><div>The yearly goal is 2024's emissions, as booked, less the target (${S.target}%). Jan–Nov 2024 is scaled to twelve months because December 2024 is incomplete in the extract. The goal accrues evenly through the year, a twelfth a month; the year-end projection extends the year-to-date run rate to December.</div>
       <h3>What this is not</h3><div>No growth, price response or behavior change beyond the policies; no change to who travels or where. The long-haul budget and corridor list are fixed at the values in the data (10% below the Jan–Jun 2024 average; routes under 1,200 km with a train booking).</div></div>
     <div style="display:grid;gap:12px"><div class="card"><div class="ct">Scenario</div>
       ${POLS.map(q=>`<div class="stat"><span>${q.n}</span><b class="${S[q.k]?'under':''}">${S[q.k]?'Enacted':'Off'}</b></div>`).join('')}<div class="stat"><span>Lead time</span><b class="under">In force</b></div>

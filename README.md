@@ -14,16 +14,16 @@ One app, two packages. **Data Exploration** shows the data as booked, where the 
 |---|---|---|
 | Data Exploration | Emissions Overview | The original first dashboard, region with the destination map, business unit and purpose, transport mode. |
 | | Process Explorer | Process and variant explorers, compliance with the lead-time rule (96.4% of breaches approved anyway), lead time by days booked ahead and by unit. |
-| | Policy Simulator | **Policy settings**: the four policies to enact, the 2030 target (default 40%), the adherence improvement (default 93%) and the Enter button. **Policy KPIs** and one tab per policy: how big each problem is today. The simulator only applies settings; results are reported in the Tower. |
+| | Policy Simulator | The four policies to enact, the target (default 40%), the adherence improvement (default 93%) and the Enter button. It only applies settings; results are reported in the Tower. |
 | | Data Trust | Totals reconcile across tables; long haul recounts from coordinates. |
 | Carbon Control Tower | Executive Summary | This month and year to date against budget, process compliance. |
 | | Process Adherence | Alert inbox (new alerts in the live window, 16 Oct – 30 Nov 2025) and company → unit → employee adherence to the enacted rules. |
-| | Policy Impact | The four policy KPIs, 2024 as booked vs 2025, then all four together: carbon saved, the adherence needed to reach the target, impact by unit and month, adherence by rule. |
+| | Policy Impact | The four policy KPIs, 2024 as booked vs 2025, with one tab per policy (by month, by unit, routes where it still happens), then all four together: carbon saved, the adherence needed to reach the target, impact by unit and month, adherence by rule. |
 | | How This Is Simulated | The method below, with the scenario and its results. |
 
 ### How the Control Tower data is simulated
 
-No new data enters the app. The policies go live on 1 Jan 2025 and the Tower's today is 30 Nov 2025. Every trip booked Jan–Nov 2024 is booked again one year later by the same employee, unit and route. For each enacted rule a trip would break, it follows the rule with probability equal to the adherence improvement; each trip's draw is fixed by its trip ID, so raising adherence only adds compliers. Following a rule: video avoids the whole trip; economy subtracts the cabin saving; rail subtracts the rail saving; a long-haul trip booked after its unit used the month's budget (counted in booking order) is deferred; booking earlier changes no carbon. A trip that still breaks a rule raises an alert to the manager. Managers acted on every alert booked before 16 Oct 2025; alerts booked from 16 Oct to 30 Nov are new and open. The monthly budget is the same month of 2024 less the 2030 target. Approver decisions are kept in memory for the session only.
+No new data enters the app. The policies go live on 1 Jan 2025 and the Tower's today is 30 Nov 2025. Every trip booked Jan–Nov 2024 is booked again one year later by the same employee, unit and route. For each enacted rule a trip would break, it follows the rule with probability equal to the adherence improvement; each trip's draw is fixed by its trip ID, so raising adherence only adds compliers. Following a rule: video avoids the whole trip; economy subtracts the cabin saving; rail subtracts the rail saving; a long-haul trip booked after its unit used the month's budget (counted in booking order) is deferred; booking earlier changes no carbon. A trip that still breaks a rule raises an alert to the manager. Managers acted on every alert booked before 16 Oct 2025; alerts booked from 16 Oct to 30 Nov are new and open. The yearly goal is 2024 as booked less the target, accruing a twelfth a month; the Executive Summary tracks the running total and the year-end projection against it. Approver decisions are kept in memory for the session only.
 
 ## Repository layout
 
