@@ -275,6 +275,35 @@ svg text{font-family:Inter,system-ui,sans-serif}
 .method h3{font-size:13.5px;color:var(--ink);margin:4px 0 2px}
 .method ol,.method ul{margin:4px 0;padding-left:20px}
 
+/* splash between Data Exploration and the Control Tower: Celonis black and signal green */
+.splash{position:fixed;inset:0;z-index:200;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .45s ease;overflow:hidden;font-family:Inter,system-ui,sans-serif}
+.splash.in{opacity:1}.splash.out{opacity:0;transition:opacity .6s ease}
+.splash .glow{position:absolute;width:900px;height:900px;border-radius:50%;background:radial-gradient(circle,rgba(141,251,107,.16),rgba(141,251,107,0) 62%);left:50%;top:50%;transform:translate(-50%,-50%) scale(.6);transition:transform 5s ease}
+.splash.in .glow{transform:translate(-50%,-50%) scale(1.15)}
+.splash .stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;opacity:0;transform:translateY(14px);transition:opacity .5s ease,transform .5s ease;pointer-events:none;text-align:center;padding:0 40px}
+.splash .stage.on{opacity:1;transform:none}.splash .stage.off{opacity:0;transform:translateY(-14px)}
+.splash .eyb{font-size:12px;font-weight:700;letter-spacing:.18em;color:#8DFB6B;text-transform:uppercase}
+.splash h1{font-size:44px;font-weight:700;letter-spacing:-.03em;margin:0;line-height:1.1}
+.splash .pols{display:grid;gap:10px;margin-top:6px;text-align:left}
+.splash .pol{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:500;opacity:0;transform:translateX(-12px);transition:opacity .35s ease,transform .35s ease}
+.splash .pol.on{opacity:1;transform:none}
+.splash .pol i{width:22px;height:22px;border-radius:50%;background:#8DFB6B;flex:none;position:relative}
+.splash .pol i:after{content:"";position:absolute;left:7px;top:4px;width:5px;height:10px;border:solid #000;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.splash .pol.off i{background:#333}.splash .pol.off i:after{display:none}.splash .pol.off{color:#666}
+.splash .chips{display:flex;gap:10px;margin-top:10px;opacity:0;transition:opacity .4s ease}.splash .chips.on{opacity:1}
+.splash .chips span{border:1px solid #8DFB6B;color:#8DFB6B;border-radius:20px;padding:6px 14px;font-size:14px;font-weight:600}
+.splash .date{font-size:96px;font-weight:700;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1}
+.splash .date b{color:#8DFB6B;font-weight:700}
+.splash .track{width:min(640px,80vw);height:4px;background:#222;border-radius:2px;overflow:hidden}
+.splash .track i{display:block;height:100%;width:0;background:#8DFB6B}
+.splash .months{width:min(640px,80vw);display:flex;justify-content:space-between;font-size:11px;color:#666;font-weight:600}
+.splash .months span.on{color:#8DFB6B}
+.splash .sub{font-size:15px;color:#9A9A9A}
+.splash .title{font-size:72px;font-weight:700;letter-spacing:-.04em;line-height:1}
+.splash .title span{color:#8DFB6B}
+.splash .bar{width:0;height:5px;background:#8DFB6B;border-radius:3px;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.splash .stage.on .bar{width:220px}
+.splash .skip{position:absolute;bottom:28px;left:0;right:0;text-align:center;font-size:12px;color:#5E5E5E;letter-spacing:.06em}
 </style>
 </head>
 <body>
@@ -859,7 +888,7 @@ function vSim(view){const S=SIMSET;
   p.querySelectorAll('#tog button').forEach(b=>b.onclick=()=>{S[b.dataset.k]=S[b.dataset.k]?0:1;b.classList.toggle('on',!!S[b.dataset.k]);sub()});
   const sT=$('#sT'),sA=$('#sA');sT.oninput=()=>{S.target=+sT.value;sub()};sA.oninput=()=>{S.adh=+sA.value;sub()};
   $('#simReset').onclick=e=>{e.preventDefault();Object.assign(S,SIM_DEF);render()};
-  $('#enterB').onclick=()=>{ENTERED=true;go('exec')};sub()}
+  $('#enterB').onclick=()=>{ENTERED=true;playSplash(()=>go('exec'))};sub()}
 __PE__
 function variantExplorer(box){
   const ACTN=PEX.ACT.map(a=>a[0]);
@@ -974,6 +1003,43 @@ function vAdh(view){const AR=activeRules();const {all:o}=tstats(i=>tripIn(i));co
   p.querySelectorAll('[data-bu]').forEach(a=>a.onclick=e=>{e.preventDefault();F.b=+a.dataset.bu;render()});
   p.querySelectorAll('[data-emp]').forEach(a=>a.onclick=e=>{e.preventDefault();F.e=+a.dataset.emp;render()});
   p.querySelectorAll('[data-trip]').forEach(a=>a.onclick=e=>{e.preventDefault();const i=+a.dataset.trip;go('adherence',0,()=>{state.en.sel=i})})}
+
+/* ============================== SPLASH: from Data Exploration into the Control Tower ============================== */
+function playSplash(onReady){
+  const S=SIMSET,MS=['Dec','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov'];
+  const d=document.createElement('div');d.className='splash';d.setAttribute('role','dialog');d.setAttribute('aria-label','Entering the Carbon Control Tower. Click to skip.');
+  d.innerHTML=`<div class="glow"></div>
+    <div class="stage" id="sp1"><div class="eyb">Policy Simulator</div><h1>Enacting your scenario</h1>
+      <div class="pols">${POLS.map(q=>`<div class="pol ${S[q.k]?'':'off'}"><i></i>${q.n}${S[q.k]?'':' · off'}</div>`).join('')}</div>
+      <div class="chips"><span>Target −${S.target}%</span><span>Adherence +${S.adh}%</span></div></div>
+    <div class="stage" id="sp2"><div class="eyb">Policies live 1 Jan 2025</div><div class="date" id="spDate">30 Nov <b>2024</b></div>
+      <div class="track"><i id="spTrack"></i></div><div class="months">${MS.map((m,k)=>`<span data-k="${k}">${m}</span>`).join('')}</div><div class="sub">Fast-forwarding a year of bookings</div></div>
+    <div class="stage" id="sp3"><div class="eyb">Today is 30 Nov 2025</div><div class="title">Carbon <span>Control Tower</span></div><div class="bar"></div></div>
+    <div class="skip">Click anywhere to skip</div>`;
+  document.body.appendChild(d);
+  const T=[],at=(ms,fn)=>T.push(setTimeout(fn,ms)),st=id=>d.querySelector(id);let raf=0,done=false,ready=false;
+  const finish=()=>{if(done)return;done=true;T.forEach(clearTimeout);cancelAnimationFrame(raf);
+    const go_=()=>{d.classList.add('out');setTimeout(()=>d.remove(),650)};if(ready)go_();else{onReady();ready=true;requestAnimationFrame(()=>requestAnimationFrame(go_))}};
+  d.addEventListener('click',finish);
+  requestAnimationFrame(()=>d.classList.add('in'));
+  // build the Tower under the black screen while the animation runs
+  at(120,()=>{if(!ready){onReady();ready=true}});
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){at(900,finish);return}
+  // 1 · the scenario
+  at(250,()=>st('#sp1').classList.add('on'));
+  d.querySelectorAll('.pol').forEach((p,k)=>at(550+k*230,()=>p.classList.add('on')));
+  at(1550,()=>st('#sp1 .chips').classList.add('on'));
+  at(2450,()=>{st('#sp1').classList.replace('on','off')});
+  // 2 · the clock runs a year forward
+  at(2750,()=>{st('#sp2').classList.add('on');const t0=performance.now(),dur=1900,date=st('#spDate'),tr=st('#spTrack'),ms=[...d.querySelectorAll('.months span')];
+    const tick=now=>{const p=Math.min(1,(now-t0)/dur),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2,k=Math.min(11,Math.floor(e*11.999));
+      tr.style.width=(e*100)+'%';ms.forEach((s,j)=>s.classList.toggle('on',j<=k));
+      date.innerHTML=k===0?'30 Nov <b>2024</b>':`${k===11?'30':(1+Math.floor((e*11.999-k)*27))} ${MS[k]} <b>2025</b>`;
+      if(p<1)raf=requestAnimationFrame(tick);else date.innerHTML='30 Nov <b>2025</b>'};raf=requestAnimationFrame(tick)});
+  at(5000,()=>st('#sp2').classList.replace('on','off'));
+  // 3 · the Tower
+  at(5300,()=>st('#sp3').classList.add('on'));
+  at(6900,finish)}
 
 /* ============================== CONTROL TOWER: POLICY IMPACT ============================== */
 function vImpact(view,tab){if(tab>0){vPolicyTab(view,tab);return}const AR=activeRules(),T=SIMSET.target;

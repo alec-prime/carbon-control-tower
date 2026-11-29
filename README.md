@@ -8,7 +8,7 @@ A standalone web application, styled after the Celonis platform, for decarbonizi
 
 ## The story
 
-One app, two packages. **Data Exploration** shows the data as booked, where the only policy applied is the lead-time rule coded in Celonis. Its **Policy Simulator** is the only way into the **Carbon Control Tower**: set the policies, the 2030 target and the adherence improvement, then press Enter. The Tower is a simulated 2025 with those settings live; the scenario banner at the bottom of each page links back to the simulator, and the logo returns to Data Exploration. Filters (region, business unit, purpose, booking month) apply across every view.
+One app, two packages. **Data Exploration** shows the data as booked, where the only policy applied is the lead-time rule coded in Celonis. Its **Policy Simulator** is the only way into the **Carbon Control Tower**: set the policies, the 2030 target and the adherence improvement, then press Enter. A black-and-green splash plays the scenario, runs the clock a year forward and opens the Tower; click it to skip straight in. The Tower is a simulated 2025 with those settings live; the scenario banner at the bottom of each page links back to the simulator, and the logo returns to Data Exploration. Filters (region, business unit, purpose, booking month) apply across every view.
 
 | Package | Dashboard | What it shows |
 |---|---|---|
