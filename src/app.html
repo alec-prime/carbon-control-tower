@@ -573,12 +573,12 @@ function vExec0(view){
   const mtKg=cat.T,cats=[['In policy',mtKg-cat.E-cat.V-cat.R-cat.B,'#14248F'],['Premium seats',cat.E,'#2F49F6'],['Internal trips',cat.V,'#6E82F8'],['Long haul over budget',cat.B,'#A6B3FB'],['Rail available',cat.R,'#CFD6FD']];
   const card=(title,big,cls,sub,body)=>`<div class="card" style="display:flex;flex-direction:column;padding:14px 18px;min-height:0">${title?`<div class="ct">${title}</div>`:''}${big||sub?`<div style="display:flex;align-items:baseline;gap:12px;margin:4px 0 2px"><span class="big ${cls}" style="font-size:32px">${big}</span><span class="cs" style="margin:0">${sub}</span></div>`:''}${body}</div>`;
   const sign=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(1)+'%';
-  const p=page(`<div class="ph"><h2>Executive summary · ${mName}</h2><span class="note">Company-wide · budget = same month of 2024 less the ${T}% target · ${pct(ytdB*1000-ytd*1000,ytdB*1000)} below 2024 year to date</span></div>`+
+  const p=page(`<div class="ph"><h2>Executive summary · ${mName}</h2></div>`+
   `<div style="display:grid;grid-template-columns:1fr 1.8fr;gap:12px">
     ${card('Monthly emissions vs target',`<span style="font-size:24px">${fmt(mt)} / ${fmt(mb)} t <span class="${va>0?'over':'under'}">(${sign(va)})</span></span>`,'','',
       `<div id="c1"></div>`)}
     ${card('Year-to-date emissions vs target',`<span style="font-size:24px">${fmt(ytd)} / ${fmt(ytdT)} t <span class="${ytd>ytdT?'over':'under'}">(${sign(ytd/ytdT-1)})</span></span>`,'','',`<div id="c2"></div>`)}
-    <div style="grid-column:1 / -1">${card(`Process compliance`,`<span style="font-size:24px">${pct(DEC,AL,0)} of alerts decided</span>`,'',`${fmt(DEC)} of ${fmt(AL)} alerts this year · ${fmt(OPEN)} open in the live window · ${goLink('Alert inbox','adherence:0')}`,
+    <div style="grid-column:1 / -1">${card(`Process compliance`,'','','',
       `<div class="cs" style="margin:6px 0 4px">Share of bookings raising an alert, by business unit</div><div id="c4"></div>`)}</div>
   </div>
   `);
@@ -706,14 +706,11 @@ function ovEmissions(view){
 
 /* ============================== PROCESS EXPLORER (as booked) ============================== */
 function vProcess(view,tab){const s=agg();
-  if(tab===0){const p=page(head('Process explorer: how trips get booked','The booking process as it runs today. The only policy Celonis codes is the lead-time rule: 14 days ahead for flights, 7 for cars, 3 for trains.')+
+  if(tab===0){const p=page(
     `<div class="card"><div class="ct">Compliance with current policy</div><div class="cs">The lead-time rule in force today</div>
       ${tiles([{l:'Lead-time breaches',v:pct(s.oop,s.trips),s:fmt(s.oop)+' trips'},{l:'Breaching trips approved',v:pct(s.oopAppr,s.oop),s:'approval does not stop breaches',hl:1},{l:'Median days ahead, breaches',v:PEX.MEDB[0].toFixed(1),s:'booking clock'},{l:'Median days ahead, compliant',v:PEX.MEDB[1].toFixed(1),s:'booking clock'},{l:'Trips booked under 3 days',v:fmt(s.lb0),s:pct(s.lb0,s.trips)+' of trips'}])}</div>
     <div class="g2" style="grid-template-columns:1.45fr 1fr"><div class="card pe" id="pe"></div><div class="card pe" id="ve" style="display:flex;flex-direction:column"></div></div>
-    <div class="note">Process Explorer and Variant Explorer are built from ACTIVITIES (${fmt(FX.events)} events, ${PEX.ACT.length} activities) and always show all trips.</div>
-    <div class="card"><div class="ct">Process: when carbon gets decided</div><div class="cs">Event tCO2e allocated to each step. ${pct(PEX.BOOKFIRST,1,0)} of trips book before the travel request, ${pct(s.nochgkg,s.tot)} of tCO2e is set before approval. The dashed step is where the Control Tower adds its booking check.</div>
-      <div class="steps">${PEX.DOM.map((d,k)=>{const key=k===0,dep=/Take Departure/.test(d[0]);const note=key?'Mode, cabin and route fixed here':d[0]==='Travel Request Approved'?'Checks no cabin, distance or mode':'';
-        return `<div class="step ${key?'key':''}">${d[0]}<small>${note}${note&&d[1]?' · ':''}${d[1]>=1?(dep||/Return/.test(d[0])?'<b style="color:#B23A1E">'+fmt(d[1])+' tCO2e released</b>':fmt(d[1])+' tCO2e'):''}</small></div>`+(k===0?'<div class="arr">→</div><div class="step prop">Booking check<small>Proposed: rules checked at booking; alert to the manager</small></div>':'')+(k<PEX.DOM.length-1?'<div class="arr">→</div>':'')}).join('')}</div></div>`);
+`);
     view.appendChild(p);processExplorer($('#pe'));variantExplorer($('#ve'));return}
   const LB=[0,1,2,3,4].map(k=>[LEADLAB[k],s['lb'+k],s['lo'+k]]);const tb=LB.reduce((a,b)=>a+b[2],0)||1;
   const G={};for(let i=0;i<NT;i++){if(!tripIn(i,{b:1}))continue;const b=cellOf(i).bi;const g=G[b]||(G[b]={n:0,br:0,ap:0});g.n++;if(rule(i,0)){g.br++;if(isAppr(i))g.ap++}}
