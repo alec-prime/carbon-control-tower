@@ -14,7 +14,7 @@ One app, two packages. **Data Exploration** shows the data as booked, where the 
 |---|---|---|
 | Data Exploration | Emissions Overview | The original first dashboard, region with the destination map, business unit and purpose, transport mode. |
 | | Process Explorer | Process and variant explorers, compliance with the lead-time rule (96.4% of breaches approved anyway), lead time by days booked ahead and by unit. |
-| | Policy Simulator | The four policies to enact, the target (default 40%), the adherence improvement (default 93%) and the Enter button. It only applies settings; results are reported in the Tower. |
+| | Policy Simulator | The four policies to enact, the target (default 40%), the adherence improvement (default 95%, built up evenly from January to November 2025) and the Enter button. It only applies settings; results are reported in the Tower. |
 | | Data Trust | Totals reconcile across tables; long haul recounts from coordinates. |
 | Carbon Control Tower | Executive Summary | This month and year to date against budget, process compliance. |
 | | Process Adherence | Alert inbox (new alerts in the live window, 16 Oct – 30 Nov 2025) and company → unit → employee adherence to the enacted rules. |
