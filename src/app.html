@@ -437,7 +437,10 @@ function u01(i,k){let h=Math.imul(i+1,0x9E3779B1)^Math.imul(k+1,0x85EBCA77);h^=h
 const LEAP=Math.round((Date.UTC(2024,2,1)-D0.getTime())/864e5);   // 1 Mar 2024: earlier 2024 dates move 366 days, later ones 365
 const BK25=BASE_TR.bk.map(d=>d<0?d:d+(d<LEAP?366:365));
 const simOn=(set=SIMSET)=>[1,set.E,set.V,set.R,set.B];
-const ramp=mo=>Math.min(1,mo/11);   // share of the adherence improvement reached in a month: 1/11 in Jan 2025, rising evenly to all of it in Nov 2025
+/* learning curve: the share of the adherence improvement reached in a month. Logistic (S-shaped): slow while people learn the rules,
+   fastest in late spring and summer as alerts and manager follow-up take hold, levelling off at the full setting in November 2025. */
+const LK=0.75,LM=5.5,lg=x=>1/(1+Math.exp(-LK*(x-LM))),L0=lg(0),L11=lg(11);
+const ramp=mo=>Math.max(0,Math.min(1,(lg(mo)-L0)/(L11-L0)));
 function runSim(set=SIMSET,build=true){const A=set.adh/100,on=simOn(set),T=BASE_TR;
   const R={set:{...set},B:0,S:0,sv:[0,0,0,0,0],n:0,gone:0,would:[0,0,0,0,0],comp:[0,0,0,0,0],left:[0,0,0,0,0],al:0,live:0,bm:Array(NM).fill(0),sm:Array(NM).fill(0)};
   const S=new Float64Array(NT),LF=new Int32Array(NT),G=new Uint8Array(NT),SV=[1,2,3,4].map(()=>new Float64Array(NT)),IN=new Uint8Array(NT),LH={};
@@ -849,7 +852,7 @@ function vSim(view){const S=SIMSET;
       <div class="note" style="margin-top:8px">The lead-time rule (flights 14 days ahead, cars 7, trains 3) stays in force in every scenario.</div>
       <div class="g2" style="margin-top:16px"><div><div class="eb2">2 · 2030 TARGET</div><div class="slider"><span style="white-space:nowrap;font-weight:600">Cut</span><input type="range" id="sT" min="0" max="100" step="1" value="${S.target}"><b id="sTv">${S.target}%</b><span class="note" style="white-space:nowrap">below 2024</span></div></div>
         <div><div class="eb2">3 · ADHERENCE IMPROVEMENT</div><div class="slider"><span style="white-space:nowrap;font-weight:600">Breaches avoided</span><input type="range" id="sA" min="0" max="100" step="1" value="${S.adh}"><b id="sAv">${S.adh}%</b></div></div></div>
-      <div class="note" style="margin-top:10px">Adherence improvement is the share of bookings that would break an enacted rule that follow it instead, reached by November 2025: it builds up evenly from January. The rest are booked as is and raise an alert to the employee's manager. <a class="lnk" href="#" id="simReset">Reset to ${SIM_DEF.target}% target, ${SIM_DEF.adh}% adherence, all four policies</a></div></div>
+      <div class="note" style="margin-top:10px">Adherence improvement is the share of bookings that would break an enacted rule that follow it instead, reached by November 2025 along a learning curve: slow at first, fastest mid-year, levelling off by the autumn. The rest are booked as is and raise an alert to the employee's manager. <a class="lnk" href="#" id="simReset">Reset to ${SIM_DEF.target}% target, ${SIM_DEF.adh}% adherence, all four policies</a></div></div>
     <div class="enter"><div><div class="t">Enter the Carbon Control Tower</div><div class="s" id="enterS"></div></div><button id="enterB">Enter the Control Tower →</button></div>`);
   view.appendChild(p);
   const sub=()=>{$('#sTv').textContent=S.target+'%';$('#sAv').textContent=S.adh+'%';const P=polNames();$('#enterS').textContent=`Today becomes 30 Nov 2025 · ${P.length?P.join(', '):'no policies'} · ${S.target}% target · ${S.adh}% adherence improvement`};
@@ -1037,7 +1040,7 @@ function vMethod(view){const S=SIMSET,R=SIMR,AR=activeRules();
       <div>No new data enters the app. The Control Tower replays the trips actually booked in 2024, one year later, under the scenario chosen on the Policy Simulator.</div>
       <h3>1 · Clock</h3><div>The policies go live on 1 Jan 2025 and today is 30 Nov 2025. Bookings from 16 Oct to 30 Nov 2025 are the live window: their alerts are new and open. Earlier 2025 bookings are history.</div>
       <h3>2 · Demand</h3><div>Every trip booked Jan–Nov 2024 (${fmt(R.n)} trips) is booked again in the same month of 2025, by the same employee, in the same business unit, on the same route and on the same day of the year. The trip count does not grow or shrink by itself, so only the policies move the carbon. The baseline is Jan–Nov 2024 as booked: ${fmt(R.B/1000)} tCO2e.</div>
-      <h3>3 · Adherence</h3><div>Adherence builds up through the year: in January a trip that would break an enacted rule follows it with probability ${(S.adh/11).toFixed(1)}% (an eleventh of the setting), rising evenly each month to the full adherence improvement (${S.adh}%) in November. Each trip has a fixed random draw per rule, seeded by its trip ID, so the same trips follow the rules every time the scenario is opened, and raising adherence only adds trips that follow; it never reshuffles the ones already shown.</div>
+      <h3>3 · Adherence</h3><div>Adherence is learned, so it follows an S-shaped learning curve rather than switching on: in a given month a trip that would break an enacted rule follows it with probability equal to the adherence improvement (${S.adh}%) times the share of it learned by then: ${[1,2,3,4,5,6,7,8,9,10,11].map(m=>`${MON(m).slice(0,3)} ${(ramp(m)*100).toFixed(0)}%`).join(', ')}. Early months lag the target while people learn the rules; mid-year catches up as alerts and manager follow-up take hold. Each trip has a fixed random draw per rule, seeded by its trip ID, so the same trips follow the rules every time the scenario is opened, and raising adherence only adds trips that follow; it never reshuffles the ones already shown.</div>
       <h3>4 · What following a rule changes</h3><ul>
         <li><b>Internal meetings by video:</b> the trip is not taken; its whole tCO2e is avoided.</li>
         <li><b>Economy by default:</b> the trip's cabin saving is subtracted (LEGS.Leg_CO2e − Alt_Economy_Leg_CO2e on its premium legs).</li>
