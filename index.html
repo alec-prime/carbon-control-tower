@@ -589,7 +589,7 @@ function vExec0(view){
   // size the charts to the window: measure everything except the charts once, give the rest to the charts
   const FIX=p.getBoundingClientRect().bottom;EXH=()=>{const av=Math.max(280,innerHeight-FIX-14-(TOWER?78:0));return {top:Math.round(Math.min(320,av*.56)),bot:Math.round(Math.min(300,av*.44))}};
   mount($('#c1'),(c,W)=>donutOut(c,W,cats,mtKg,mb*1000));
-  mount($('#c2'),(c,W)=>targetActual(c,W,upto.map(x=>MON(x).slice(0,3)),upto.map(x=>net[x]/1000),upto.map(tgt)));
+  mount($('#c2'),(c,W)=>ytdLines(c,W,upto.map(x=>MON(x).slice(0,3)),upto.map(x=>net[x]/1000),upto.map(tgt)));   // target and actual lines, monthly difference bars below
   // bookings raising an alert per month by business unit, Jan-Nov 2025: top 5 units by volume, the rest grouped
   const BM=TW_MO,NB=DATA.BU.length,cnt=BM.map(()=>Array(NB).fill(0)),trM=Array(BM.length).fill(0);
   for(let i=0;i<NT;i++){if(!ex(i))continue;const c=cellOf(i),k=BM.indexOf(c.mo);if(k<0)continue;trM[k]++;if(tier(i))cnt[k][c.bi]++}
@@ -634,7 +634,7 @@ function decided(c,W,rows){const h=150,pad={l:70,r:90,t:6,b:6};const svg=el('svg
     const hit=el('rect',{x:pad.l,y,width:iw,height:bh,fill:'transparent'},svg);bindTip(hit,`<b>${n}</b><br>${fmt(d)} decided · ${fmt(t-d)} open of ${fmt(t)} alerts`);
     const v=el('text',{x:pad.l+iw+10,y:y+bh/2+4,'font-size':12,'font-weight':600,fill:'#0F1F42'},svg);v.textContent=`${fmt(d)} / ${fmt(t)}`});
   }
-function ytdLines(c,W,ms,a,b){const h=EXH().top-10,pad={l:56,r:60,t:12,b:22},gap=Math.round(h*.07),h1=Math.round(h*.59);const svg=el('svg',{width:W,height:h},c);const iw=W-pad.l-pad.r,ih=h1-pad.t;
+function ytdLines(c,W,ms,a,b){const h=EXH().top-10,pad={l:56,r:60,t:12,b:34},gap=Math.round(h*.07),h1=Math.round(h*.59);const svg=el('svg',{width:W,height:h},c);const iw=W-pad.l-pad.r,ih=h1-pad.t;
   const mv=Math.max(...a,...b)*1.12,pw=Math.pow(10,Math.floor(Math.log10(mv)))/2,mx=Math.ceil(mv/pw)*pw;
   const X=k=>pad.l+(ms.length>1?iw*k/(ms.length-1):iw/2),Y=u=>pad.t+ih-ih*u/mx;
   for(let i=0;i<=4;i++){const u=mx*i/4;el('line',{x1:pad.l,x2:pad.l+iw,y1:Y(u),y2:Y(u),stroke:'#EEEFF5'},svg);const t=el('text',{x:pad.l-8,y:Y(u)+3.5,'text-anchor':'end','font-size':10.5,fill:'#4B5772'},svg);t.textContent=fk(u)}
