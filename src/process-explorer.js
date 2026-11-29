@@ -19,7 +19,7 @@ function processExplorer(box){
   const st={nAct:12,con:40,kpi:'freq',k:.6,tx:0,ty:0,play:false,sel:null};
   const NW=200,NH=40,GAP=64,LW=170;
   // static layout: main rows, then place others near their dominant main neighbours
-  const row={};row[-1]=0;MAINSEQ.forEach((n,k)=>{row[A.find(a=>a.name===n).i]=k+1});row[-2]=MAINSEQ.length+1;
+  const row={};row[-1]=0;const MS=MAINSEQ.filter(n=>A.some(a=>a.name===n));MS.forEach((n,k)=>{row[A.find(a=>a.name===n).i]=k+1});row[-2]=MS.length+1;   // main path steps present in the log (it stops at departure)
   const domNb=(i,dir)=>{const c=ED.filter(e=>dir==='in'?e.t===i:e.f===i).map(e=>({o:dir==='in'?e.f:e.t,n:e.n})).filter(x=>row[x.o]!=null).sort((a,b)=>b.n-a.n);return c.length?row[c[0].o]:null};
   const others=A.filter(a=>!a.main).sort((a,b)=>b.ev-a.ev);
   others.forEach(a=>{const p=domNb(a.i,'in'),s=domNb(a.i,'out');row[a.i]=p!=null&&s!=null?(p<s?(p+s)/2:p+.5):(p!=null?p+.5:s!=null?s-.5:5)});

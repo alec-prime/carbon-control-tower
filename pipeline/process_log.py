@@ -7,6 +7,14 @@ t = pd.read_pickle(os.path.join(TMP, 'tripx.pkl')).set_index('TripID')
 tot_kg = e.Event_CO2e.sum(); held = e[e.CO2eAllocation == 'Held at booking']
 co2 = e.groupby('EventName').Event_CO2e.sum()
 print('event t', tot_kg / 1000, '| held at booking', held.Event_CO2e.sum() / 1000, held.Event_CO2e.sum() / tot_kg, '| trips', held.TripID.nunique())
+# ---- the Process Explorer shows the booking and approval process only: every trace is cut at its first departure
+# (flight, train or rental pickup); a trip with no departure loses its return and expense steps. DOM and the facts below use the full log.
+full = e
+DEP = {'Take Departure Flight', 'Take Departure Train', 'Pickup Rental'}
+POST = {'Take Return Flight', 'Take Return Train', 'Return Rental', 'Submit Expense Request', 'Expense Request Approved', 'Expense Request Edit', 'Expense Request Denied', 'Expense Reimbursement'}
+cut = e[e.EventName.isin(DEP)].groupby('TripID').StepOrder.min(); c_ = e.TripID.map(cut)
+e = e[np.where(c_.notna(), e.StepOrder <= c_, ~e.EventName.isin(POST))].copy()
+co2 = e.groupby('EventName').Event_CO2e.sum()
 # ---- activities: name, events, trips, event tCO2e
 acts = e.EventName.value_counts(); cases = e.groupby('EventName').TripID.nunique()
 ACT = [[n, int(acts[n]), int(cases[n]), round(float(co2[n] / 1000), 1)] for n in acts.index]
@@ -22,7 +30,8 @@ EDGES += [[-1, idx[k], int(v), 0] for k, v in first.items()] + [[idx[k], -2, int
 seq = e.groupby('TripID').EventName.apply(lambda x: '|'.join(x)); vc = seq.value_counts(); t['seq'] = seq
 chg = t[t.nm2 != ''].seq.value_counts(); up = t[t.nm2.isin(['Business', 'First'])].seq.value_counts(); c2 = t.groupby('seq').tot.sum()
 VAR = [[[idx[a] for a in s.split('|')], int(n), int(chg.get(s, 0)), int(up.get(s, 0)), round(float(c2[s] / 1000), 1)] for s, n in vc.head(60).items()]
-dom = vc.index[0]; dt = t[t.seq == dom].index; dco = e[e.TripID.isin(dt)].groupby('EventName').Event_CO2e.sum()
+e = full; seq = e.groupby('TripID').EventName.apply(lambda x: '|'.join(x)); fvc = seq.value_counts(); t['seq'] = seq   # back to the full log
+dom = fvc.index[0]; dt = t[t.seq == dom].index; dco = e[e.TripID.isin(dt)].groupby('EventName').Event_CO2e.sum()
 DOM = [[a, round(float(dco.get(a, 0) / 1000), 1)] for a in dom.split('|')]
 print('variants', len(vc), '| top share', vc.iloc[0] / len(t), '| top10', vc.head(10).sum() / len(t)); print(DOM)
 # ---- conformance to the intended order
@@ -38,8 +47,8 @@ def bookfirst(s):
     ev = s.split('|')
     return 'Book Mode of Transportation' in ev and 'Submit Travel Request' in ev and ev.index('Book Mode of Transportation') < ev.index('Submit Travel Request')
 BOOKFIRST = float(seq.map(bookfirst).mean()); print('booked before request', BOOKFIRST)
-TOP2 = float(vc.head(2).sum() / len(t))
-out = dict(BOOKFIRST=BOOKFIRST, TOP2=TOP2, ACT=ACT, EDGES=EDGES, VAR=VAR, NVAR=int(len(vc)), DOM=DOM, DOMN=int(vc.iloc[0]), CONF={int(k): int(v) for k, v in t.groupby('cell').conf.sum().items()},
+TOP2 = float(fvc.head(2).sum() / len(t))
+out = dict(BOOKFIRST=BOOKFIRST, TOP2=TOP2, ACT=ACT, EDGES=EDGES, VAR=VAR, NVAR=int(len(vc)), DOM=DOM, DOMN=int(fvc.iloc[0]), CONF={int(k): int(v) for k, v in t.groupby('cell').conf.sum().items()},
     HELD=round(float(held.Event_CO2e.sum() / tot_kg * 100), 1), HELDT=int(held.TripID.nunique()), NODEP=int(t.dep.isna().sum()), EVT=round(float(tot_kg / 1000)),
     MEDB=[round(float(t[t.OutOfPolicy == 'Yes'].bl.median()), 2), round(float(t[t.OutOfPolicy == 'No'].bl.median()), 2)])
 json.dump(out, open(os.path.join(OUT, 'pe.json'), 'w'), separators=(',', ':'))

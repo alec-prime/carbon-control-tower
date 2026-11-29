@@ -579,12 +579,12 @@ function vExec0(view){
       `<div id="c1"></div>`)}
     ${card('Year-to-date emissions vs target',`<span style="font-size:24px">${fmt(ytd)} / ${fmt(ytdT)} t <span class="${ytd>ytdT?'over':'under'}">(${sign(ytd/ytdT-1)})</span></span>`,'','',`<div id="c2"></div>`)}
     <div style="grid-column:1 / -1">${card(`Process compliance`,'','','',
-      `<div class="cs" style="margin:6px 0 4px">Share of bookings raising an alert, by business unit</div><div id="c4"></div>`)}</div>
+      `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 0 6px"><span class="cs" style="margin:0">Share of bookings raising an alert, by business unit</span><div class="legend2" id="c4leg" style="margin:0"></div></div><div id="c4"></div>`)}</div>
   </div>
   `);
   view.appendChild(p);
   // size the charts to the window: measure everything except the charts once, give the rest to the charts
-  const FIX=p.getBoundingClientRect().bottom;EXH=()=>{const av=Math.max(280,innerHeight-FIX-14-(TOWER?78:0));return {top:Math.round(Math.min(320,av*.62)),bot:Math.round(Math.min(200,av*.38))}};
+  const FIX=p.getBoundingClientRect().bottom;EXH=()=>{const av=Math.max(280,innerHeight-FIX-14-(TOWER?78:0));return {top:Math.round(Math.min(320,av*.56)),bot:Math.round(Math.min(300,av*.44))}};
   mount($('#c1'),(c,W)=>donutOut(c,W,cats,mtKg,mb*1000));
   mount($('#c2'),(c,W)=>ytdLines(c,W,upto.map(x=>MON(x).slice(0,3)),upto.map(x=>net[x]/1000),upto.map(x=>tgt(x))));
   // bookings raising an alert per month by business unit, Jan-Nov 2025: top 5 units by volume, the rest grouped
@@ -595,8 +595,9 @@ function vExec0(view){
   const SER=grp.map(([n,bs],g)=>({n,c:['#14248F','#2F49F6','#6E82F8','#A6B3FB','#CFD6FD','#D5D6E0'][g],v:BM.map((_,k)=>bs.reduce((a,b)=>a+cnt[k][b],0))}));
   const totRaw=BM.map((_,k)=>SER.reduce((a,s)=>a+s.v[k],0));
   const PSER=SER.map(s=>({...s,v:s.v.map((val,k)=>trM[k]?val/trM[k]*100:0)}));
+  $('#c4leg').innerHTML=PSER.map(x=>`<span><i style="background:${x.c}"></i>${x.n}</span>`).join('');
   mount($('#c4'),(c,W)=>areaBU(c,W,BM.map(x=>MON(x).slice(0,3)),PSER,BM.indexOf(LIVE_MO[0]),totRaw))}
-function areaBU(c,W,ms,S,lv,totRaw){const h=EXH().bot,pad={l:48,r:130,t:16,b:22};const svg=el('svg',{width:W,height:h},c);const iw=W-pad.l-pad.r,ih=h-pad.t-pad.b;
+function areaBU(c,W,ms,S,lv,totRaw){const h=EXH().bot,pad={l:48,r:24,t:12,b:22};const svg=el('svg',{width:W,height:h},c);const iw=W-pad.l-pad.r,ih=h-pad.t-pad.b;
   const tot=ms.map((_,k)=>S.reduce((a,s)=>a+s.v[k],0)),mv=Math.max(...tot)*1.2,mx=Math.min(100,Math.ceil(mv/5)*5)||5;
   const X=k=>pad.l+iw*k/(ms.length-1),Y=u=>pad.t+ih-ih*u/mx;
   
@@ -608,7 +609,6 @@ function areaBU(c,W,ms,S,lv,totRaw){const h=EXH().bot,pad={l:48,r:130,t:16,b:22}
     mids.push({s,y:Y((lo[lo.length-1]+hi[hi.length-1])/2)});tops.push({c:s.c,v:hi});hi.forEach((u,k)=>base[k]=u)});
   // direct labels at the right edge, nudged apart
   mids.sort((a,b)=>b.y-a.y);for(let k=1;k<mids.length;k++)if(mids[k-1].y-mids[k].y<13)mids[k].y=mids[k-1].y-13;
-  mids.forEach(({s,y})=>{const t=el('text',{x:pad.l+iw+8,y:y+4,'font-size':11,fill:'#0F1F42'},svg);t.textContent=s.n});
   // marker: when the policy and process changes took effect
   
   // hover: vertical line plus a node on top of each band
