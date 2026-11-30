@@ -321,14 +321,9 @@ svg text{font-family:Inter,system-ui,sans-serif}
 .chat .msg.a.err{background:#FFF1EC;color:#8A1F07}
 .chat .msg .tl{display:block;font-size:11px;color:var(--ink-3);margin-top:6px}
 .chat .intro{font-size:12.5px;color:var(--ink-2);line-height:1.5}
-.chat .sugg{display:flex;flex-wrap:wrap;gap:6px}
-.chat .sugg button{border:1px solid var(--border);background:#fff;border-radius:14px;padding:6px 10px;font-size:12px;cursor:pointer;text-align:left}
-.chat .sugg button:hover{border-color:var(--blue);color:var(--blue)}
-.chat form{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--border-2)}
-.chat textarea{flex:1;resize:none;border:1px solid var(--border);border-radius:8px;padding:9px 10px;font:inherit;font-size:13px;min-height:42px;max-height:140px}
+.chat form{flex:0 0 33.333%;display:flex;align-items:center;padding:0 16px}
+.chat textarea{flex:1;resize:none;border:1px solid var(--border);border-radius:10px;padding:12px 14px;font:inherit;font-size:14px;min-height:64px;max-height:180px;box-shadow:0 2px 8px rgba(15,31,66,.06)}
 .chat textarea:focus{outline:2px solid var(--blue-soft);border-color:var(--blue)}
-.chat form button{border:0;background:var(--blue);color:#fff;border-radius:8px;padding:0 14px;font-weight:600;cursor:pointer;min-height:42px}
-.chat form button:disabled{background:#B4B8C8;cursor:default}
 </style>
 </head>
 <body>
@@ -350,7 +345,7 @@ svg text{font-family:Inter,system-ui,sans-serif}
     <div id="view"></div>
   </main>
 </div>
-<aside class="chat" id="chat" aria-label="Ask the Control Tower"><div class="hd"><b>Ask the Control Tower</b><button type="button" id="chNew" title="New conversation" aria-label="New conversation">↺</button><button type="button" id="chX" aria-label="Close chat">✕</button></div><div class="log" id="chLog" aria-live="polite"></div><form id="chForm"><textarea id="chIn" rows="1" placeholder="Ask about emissions, compliance or alerts" aria-label="Your question"></textarea><button id="chSend" type="submit">Send</button></form></aside>
+<aside class="chat" id="chat" aria-label="Ask the Control Tower"><div class="hd"><b>Ask the Control Tower</b><button type="button" id="chNew" title="New conversation" aria-label="New conversation">↺</button><button type="button" id="chX" aria-label="Close chat">✕</button></div><div class="log" id="chLog" aria-live="polite"></div><form id="chForm"><textarea id="chIn" rows="2" aria-label="Ask the Control Tower a question"></textarea></form></aside>
 <div class="tip" id="tip"></div>
 <div class="modal" id="modal"><div class="box"><div style="display:flex;align-items:center;margin-bottom:10px"><b id="mTitle" style="flex:1;font-size:14px"></b><span style="cursor:pointer;color:var(--ink-3)" id="mClose">✕</span></div><div class="note" id="mNote"></div><pre id="mBody"></pre><div style="display:flex;gap:8px;justify-content:flex-end"><button class="pill" id="mCopy">Copy text</button><button class="pill primary" id="mDone">Done</button></div></div></div>
 
@@ -1351,10 +1346,8 @@ const CHTOOLS=[
 function chSystem(){return `You are the assistant inside the Travel Carbon Control Tower, a Celonis-style dashboard that tracks a company's business-travel carbon against its Net Zero 2030 target. Today is ${TODAY()}. The data covers bookings from January to November 2025, with the enacted travel policies (${polNames().join(', ')||'none'}) live since 1 January 2025 and a ${SIMSET.target}% reduction target; 2024 is the comparison year. Alerts from 16 Oct to 30 Nov 2025 are still open for a manager's decision.
 Answer questions about this data by calling the tools; never invent figures. Be brief and direct: lead with the answer, give the key numbers with units (tCO2e, %, trips) and the period they cover, then at most a few short lines of supporting detail. Use plain text with short "- " lists where helpful, no tables or markdown headings. If a question is outside what the tools return, say so plainly.`}
 function chRender(){const log=$('#chLog');if(!log)return;log.innerHTML='';
-  if(!CHAT.msgs.length){const i=document.createElement('div');i.className='intro';i.textContent='Ask about emissions, targets, policy compliance or alerts in the Control Tower.';log.appendChild(i);
-    const s=document.createElement('div');s.className='sugg';['Are we on track for the year?','Which policy is saving the most carbon?','Which business unit has the most open alerts?','How is Sales complying with economy by default this month?'].forEach(q=>{const b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=()=>chAsk(q);s.appendChild(b)});log.appendChild(s)}
   CHAT.msgs.forEach(m=>{const d=document.createElement('div');d.className='msg '+(m.role==='user'?'u':'a')+(m.err?' err':'');d.textContent=m.content||(m.role==='assistant'?'Thinking…':'');if(m.tools){const t=document.createElement('span');t.className='tl';t.textContent='Looked up: '+m.tools.join(', ');d.appendChild(t)}log.appendChild(d)});
-  log.scrollTop=log.scrollHeight;$('#chSend').disabled=CHAT.busy}
+  log.scrollTop=log.scrollHeight;$('#chIn').readOnly=CHAT.busy}
 async function chAsk(q){q=(q||'').trim();if(!q||CHAT.busy)return;
   if(CHAT.sample===undefined)CHAT.sample=window.claude&&claude.use?await claude.use('sample'):null;
   CHAT.msgs.push({role:'user',content:q});
