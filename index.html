@@ -109,9 +109,11 @@ button,select,input{font-family:inherit;font-size:12px;color:var(--ink)}
 .scroll{overflow:auto}
 .note{font-size:11px;color:var(--ink-3);line-height:1.5}
 .foot2{font-size:11px;color:var(--ink-2);line-height:1.5}
-.keyrow{display:flex;gap:8px;align-items:center;margin-top:12px}
-.keyrow input{flex:1;max-width:420px;height:32px;border:1px solid var(--border);border-radius:6px;padding:0 10px;font:inherit;font-size:13px}
-.keyrow input:focus{outline:none;border-color:var(--blue)}
+.keygrid{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:flex-end;margin-top:12px}
+.keygrid label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--ink-2);flex:1 1 200px;max-width:320px}
+.keygrid input,.keygrid select{height:32px;border:1px solid var(--border);border-radius:6px;padding:0 10px;font:inherit;font-size:13px;color:var(--ink);background:#fff}
+.keygrid input:focus,.keygrid select:focus{outline:none;border-color:var(--blue)}
+.keygrid .kbtn{display:flex;gap:8px}
 .keyst{margin-top:8px;font-size:12px;color:var(--ink-2)}.keyst.ok{color:#1A7F37}.keyst.bad{color:#C2410C}
 .tip{position:fixed;pointer-events:none;background:#0F1F42;color:#fff;padding:6px 9px;border-radius:6px;font-size:11.5px;z-index:99;opacity:0;transition:opacity .08s;max-width:280px;line-height:1.4}
 .flag{display:inline-block;font-size:10px;font-weight:600;color:#8A5A00;background:#FFF4D6;border:1px solid #F1D48A;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:1px}
@@ -1369,41 +1371,90 @@ function chRender(){const log=$('#chLog');if(!log)return;log.innerHTML='';$('#ch
 async function chAsk(q){q=(q||'').trim();if(!q||CHAT.busy)return;
   if(CHAT.sample===undefined)CHAT.sample=window.claude&&claude.use?await claude.use('sample'):null;
   CHAT.msgs.push({role:'user',content:q});
-  if(!APIKEY.v&&!CHAT.sample){CHAT.msgs.push({role:'assistant',content:'The chat needs Claude. Add an Anthropic API key at the bottom of the Data Trust page, or open this app in Claude.',err:1});chRender();return}
+  if(!llmOn()&&!CHAT.sample){CHAT.msgs.push({role:'assistant',content:'The chat needs an AI model. Add a provider and API key at the bottom of the Data Trust page, or open this app in Claude.',err:1});chRender();return}
   const out={role:'assistant',content:'',tools:[]};CHAT.msgs.push(out);CHAT.busy=true;chRender();
   const hist=CHAT.msgs.filter(m=>m!==out&&!m.err).map(m=>({role:m.role,content:m.content}));hist[0]={role:'user',content:chSystem()+'\n\nQuestion: '+hist[0].content};
   CHAT.ctl=new AbortController();
   const tools=CHTOOLS.map(t=>({...t,execute:inp=>{const nm=t.name.replace(/_/g,' ');if(!out.tools.includes(nm)){out.tools.push(nm);chRender()}return t.execute(inp||{})}}));
-  if(APIKEY.v){try{out.content=await chApi(CHAT.msgs.filter(m=>m!==out&&!m.err),out,CHAT.ctl.signal)}
-    catch(e){out.err=1;out.content=e&&e.name==='AbortError'?'Stopped.':e&&e.api?e.message:'Could not reach api.anthropic.com: '+((e&&e.message)||'no answer')}
+  if(llmOn()){try{out.content=await chApi(CHAT.msgs.filter(m=>m!==out&&!m.err),out,CHAT.ctl.signal)}
+    catch(e){out.err=1;out.content=e&&e.name==='AbortError'?'Stopped.':e&&e.api?e.message:'Could not reach '+llmBase()+': '+((e&&e.message)||'no answer')}
     if(!out.tools.length)delete out.tools;CHAT.busy=false;chRender();return}
   try{const r=await CHAT.sample(hist,{tools,cache:false,signal:CHAT.ctl.signal,onText:({text})=>{out.content=text;chRender()}});out.content=r.text||out.content||'No answer came back.'}
   catch(e){out.err=1;out.content=e&&e.code==='rate_limited'?'Too many questions at once. Wait a moment and ask again.':e&&e.code==='not_granted'?'Claude is not available for this page.':'Something went wrong: '+((e&&e.message)||'no answer')}
   if(!out.tools.length)delete out.tools;CHAT.busy=false;chRender()}
-/* Anthropic API key for running the chat outside Claude. Held in this variable only: never written to storage, so a refresh clears it. */
-const APIKEY={v:'',st:'',ok:0};const CH_MODEL='claude-sonnet-5-5';
-function keyCard(){return `<div class="card" id="keyCard"><div class="ct">Claude API key</div><div class="cs">Runs the Control Tower chat outside Claude. The key stays in this tab's memory and is cleared when the page is refreshed or closed; questions go straight from your browser to api.anthropic.com.</div>
-  <form class="keyrow" id="keyForm" autocomplete="off"><input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="${APIKEY.v?'Key set · ends '+APIKEY.v.slice(-4):'sk-ant-…'}" aria-label="Anthropic API key"><button class="pill primary" type="submit">Use key</button><button class="pill" type="button" id="keyClr" ${APIKEY.v?'':'disabled'}>Remove</button></form>
-  <div class="keyst ${APIKEY.ok>0?'ok':APIKEY.ok<0?'bad':''}" id="keySt" role="status">${APIKEY.st||(window.claude&&claude.use?'Open in Claude: the chat already works without a key.':'No key set: the chat is off until one is added.')}</div></div>`}
-function keyPaint(){const c=$('#keyCard');if(c)c.outerHTML=keyCard(),bindKey()}
+/* Bring-your-own model for running the chat outside Claude. Provider, model and key are held in this object only:
+   never written to storage, so a refresh clears them. Each provider adapter speaks its own tool-calling format
+   and runs the same CHTOOLS lookups. */
+const PROV={
+ anthropic:{n:'Anthropic',model:'claude-sonnet-5-5',ph:'sk-ant-…',base:'https://api.anthropic.com/v1',
+   hdr:k=>({'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'}),
+   list:j=>(j.data||[]).map(m=>m.id)},
+ openai:{n:'OpenAI',model:'gpt-6.1-terra',ph:'sk-…',base:'https://api.openai.com/v1',
+   hdr:k=>({'authorization':'Bearer '+k,'content-type':'application/json'}),
+   list:j=>(j.data||[]).map(m=>m.id).filter(x=>/^(gpt|o\d|chat)/.test(x)).sort()},
+ gemini:{n:'Google Gemini',model:'gemini-3.6-flash',ph:'AIza…',base:'https://generativelanguage.googleapis.com/v1beta',
+   hdr:k=>({'x-goog-api-key':k,'content-type':'application/json'}),
+   list:j=>(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,''))},
+ compat:{n:'OpenAI-compatible',model:'',ph:'Key, if the server needs one',base:'',
+   hdr:k=>Object.assign({'content-type':'application/json'},k?{'authorization':'Bearer '+k}:{}),
+   list:j=>(j.data||[]).map(m=>m.id).sort()},
+};
+const LLM={p:'anthropic',v:'',model:'',base:'',st:'',ok:0,models:[],seq:0};
+const llmOn=()=>!!(LLM.v||LLM.p==='compat'&&LLM.base&&LLM.model);
+const llmBase=()=>(LLM.p==='compat'?LLM.base:PROV[LLM.p].base).replace(/\/+$/,'');
+const llmModel=()=>LLM.model||PROV[LLM.p].model;
+const llmHdr=()=>PROV[LLM.p].hdr(LLM.v);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function keyCard(){const P=PROV[LLM.p],on=llmOn();
+  return `<div class="card" id="keyCard"><div class="ct">Chat model</div><div class="cs">Runs the Control Tower chat outside Claude with your own provider and key. Everything here stays in this tab's memory and is cleared when the page is refreshed or closed; questions go straight from your browser to the provider.</div>
+  <form class="keygrid" id="keyForm" autocomplete="off">
+    <label>Provider<select id="kProv">${Object.entries(PROV).map(([k,x])=>`<option value="${k}" ${k===LLM.p?'selected':''}>${x.n}</option>`).join('')}</select></label>
+    ${LLM.p==='compat'?`<label>Base URL<input id="kBase" type="url" spellcheck="false" placeholder="OpenRouter, Ollama, LM Studio… /v1" value="${esc(LLM.base)}"></label>`:''}
+    <label>Model<input id="kModel" list="kModels" spellcheck="false" placeholder="${esc(P.model||'model id')}" value="${esc(LLM.model)}"><datalist id="kModels">${LLM.models.map(m=>`<option value="${esc(m)}">`).join('')}</datalist></label>
+    <label>API key<input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="${LLM.v?'Key set · ends '+esc(LLM.v.slice(-4)):P.ph}"></label>
+    <div class="kbtn"><button class="pill primary" type="submit">Use model</button><button class="pill" type="button" id="keyClr" ${on?'':'disabled'}>Remove</button></div>
+  </form>
+  <div class="keyst ${LLM.ok>0?'ok':LLM.ok<0?'bad':''}" id="keySt" role="status">${LLM.st||(window.claude&&claude.use?'Open in Claude: the chat already works without a key.':'No model set: the chat is off until one is added.')}</div></div>`}
+function keyPaint(){const c=$('#keyCard');if(c){c.outerHTML=keyCard();bindKey()}}
 function bindKey(){const f=$('#keyForm');if(!f)return;
-  f.onsubmit=async ev=>{ev.preventDefault();const k=$('#keyIn').value.trim();if(!k)return;const seq=APIKEY.seq=(APIKEY.seq||0)+1;APIKEY.v=k;APIKEY.ok=0;APIKEY.st='Checking the key…';keyPaint();
-    try{const r=await fetch('https://api.anthropic.com/v1/models?limit=1',{headers:chHdr()});if(r.ok){APIKEY.ok=1;APIKEY.st='Key works. The chat will use it until the page is refreshed.'}else{APIKEY.ok=-1;if(seq!==APIKEY.seq)return;if(r.status===401)APIKEY.v='';APIKEY.st=r.status===401?'Anthropic rejected this key, so it was not kept. Check it and try again.':'The key is set, but the check failed ('+r.status+').'}}
-    catch(e){APIKEY.ok=-1;APIKEY.st='The key is set, but api.anthropic.com could not be reached from this page.'}
-    if(seq===APIKEY.seq)keyPaint()};
-  $('#keyClr').onclick=()=>{APIKEY.seq=(APIKEY.seq||0)+1;APIKEY.v='';APIKEY.ok=0;APIKEY.st='Key removed.';keyPaint()}}
-const chHdr=()=>({'x-api-key':APIKEY.v,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'});
-async function chApi(hist,out,signal){const msgs=hist.map(m=>({role:m.role,content:m.content}));
-  const tools=CHTOOLS.map(t=>({name:t.name,description:t.description,input_schema:t.inputSchema}));
-  for(let round=0;round<8;round++){
-    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:chHdr(),signal,body:JSON.stringify({model:CH_MODEL,max_tokens:1024,system:chSystem(),tools,messages:msgs})});
-    const j=await r.json().catch(()=>({}));
-    if(!r.ok){const e=new Error(r.status===401?'Anthropic rejected the API key. Update it in Data Trust.':r.status===429?'Too many questions at once. Wait a moment and ask again.':(j.error&&j.error.message)||('API error '+r.status));e.api=1;throw e}
-    const txt=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');if(txt)out.content=txt;
-    const uses=(j.content||[]).filter(b=>b.type==='tool_use');if(j.stop_reason!=='tool_use'||!uses.length)return txt||out.content;
-    msgs.push({role:'assistant',content:j.content});
-    msgs.push({role:'user',content:uses.map(u=>{const t=CHTOOLS.find(x=>x.name===u.name);const nm=u.name.replace(/_/g,' ');if(!out.tools.includes(nm)){out.tools.push(nm);chRender()}
-      try{return {type:'tool_result',tool_use_id:u.id,content:JSON.stringify(t?t.execute(u.input||{}):{error:'Unknown tool'})}}catch(e){return {type:'tool_result',tool_use_id:u.id,is_error:true,content:String(e.message||e)}}})})}
+  $('#kProv').onchange=e=>{LLM.seq++;Object.assign(LLM,{p:e.target.value,v:'',model:'',base:'',models:[],ok:0,st:''});keyPaint()};
+  f.onsubmit=async ev=>{ev.preventDefault();const k=$('#keyIn').value.trim(),m=$('#kModel').value.trim(),b=$('#kBase')?$('#kBase').value.trim():LLM.base;
+    if(k)LLM.v=k;LLM.model=m;LLM.base=b;
+    if(LLM.p==='compat'&&!b){LLM.ok=-1;LLM.st='Add the server\'s base URL, for example https://openrouter.ai/api/v1.';return keyPaint()}
+    if(LLM.p!=='compat'&&!LLM.v){LLM.ok=-1;LLM.st='Add an API key for '+PROV[LLM.p].n+'.';return keyPaint()}
+    const seq=++LLM.seq;LLM.ok=0;LLM.st='Checking…';keyPaint();
+    try{const r=await fetch(llmBase()+'/models',{headers:llmHdr()});if(seq!==LLM.seq)return;
+      if(r.ok){const j=await r.json().catch(()=>({}));LLM.models=PROV[LLM.p].list(j);
+        if(LLM.p==='compat'&&!LLM.model&&LLM.models.length)LLM.model=LLM.models[0];
+        if(LLM.p==='compat'&&!LLM.model){LLM.ok=-1;LLM.st='Connected. Enter a model id to use.'}
+        else{LLM.ok=1;LLM.st='Connected to '+(LLM.p==='compat'?'the server':PROV[LLM.p].n)+'. The chat will use '+llmModel()+' until the page is refreshed.'+(LLM.models.length&&!LLM.models.includes(llmModel())?' Note: that model is not in this key\'s model list.':'')}}
+      else{if(r.status===401||r.status===403){LLM.v=''}LLM.ok=-1;LLM.st=r.status===401||r.status===403?'The provider rejected this key, so it was not kept. Check it and try again.':'The check failed ('+r.status+'). Settings are kept; the chat will try them.'}}
+    catch(e){if(seq!==LLM.seq)return;LLM.ok=-1;LLM.st='Could not reach '+llmBase()+' from this page. Settings are kept; for a local server, allow this page\'s origin (CORS).'}
+    keyPaint()};
+  $('#keyClr').onclick=()=>{LLM.seq++;Object.assign(LLM,{v:'',model:'',base:'',models:[],ok:0,st:'Removed.'});keyPaint()}}
+async function llmPost(path,body,signal){const r=await fetch(llmBase()+path,{method:'POST',headers:llmHdr(),signal,body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));
+  if(!r.ok){const m=j.error&&(j.error.message||j.error)||j.message;const e=new Error(r.status===401||r.status===403?'The provider rejected the API key. Update it in Data Trust.':r.status===429?'Too many questions at once, or the key is out of quota. Wait and try again.':(typeof m==='string'?m:'')||('API error '+r.status));e.api=1;throw e}return j}
+function llmRun(out,nm,inp){const t=CHTOOLS.find(x=>x.name===nm),lbl=nm.replace(/_/g,' ');if(!out.tools.includes(lbl)){out.tools.push(lbl);chRender()}
+  try{return t?t.execute(inp||{}):{error:'Unknown tool'}}catch(e){return {error:String(e.message||e)}}}
+async function chApi(hist,out,signal){const sys=chSystem(),model=llmModel();
+  if(LLM.p==='anthropic'){const msgs=hist.map(m=>({role:m.role,content:m.content}));const tools=CHTOOLS.map(t=>({name:t.name,description:t.description,input_schema:t.inputSchema}));
+    for(let i=0;i<8;i++){const j=await llmPost('/messages',{model,max_tokens:1024,system:sys,tools,messages:msgs},signal);
+      const txt=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');if(txt)out.content=txt;
+      const U=(j.content||[]).filter(b=>b.type==='tool_use');if(j.stop_reason!=='tool_use'||!U.length)return txt||out.content;
+      msgs.push({role:'assistant',content:j.content});msgs.push({role:'user',content:U.map(u=>{const r=llmRun(out,u.name,u.input);return {type:'tool_result',tool_use_id:u.id,content:JSON.stringify(r),...(r&&r.error?{is_error:true}:{})}})})}}
+  else if(LLM.p==='gemini'){const C=hist.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}));
+    const tools=[{functionDeclarations:CHTOOLS.map(t=>Object.assign({name:t.name,description:t.description},Object.keys(t.inputSchema.properties||{}).length?{parameters:t.inputSchema}:{}))}];
+    for(let i=0;i<8;i++){const j=await llmPost('/models/'+encodeURIComponent(model)+':generateContent',{systemInstruction:{parts:[{text:sys}]},contents:C,tools},signal);
+      const c=j.candidates&&j.candidates[0]&&j.candidates[0].content;if(!c){const e=new Error((j.promptFeedback&&j.promptFeedback.blockReason)?'The model declined to answer ('+j.promptFeedback.blockReason+').':'No answer came back.');e.api=1;throw e}
+      const P=c.parts||[],txt=P.filter(p=>p.text&&!p.thought).map(p=>p.text).join('');if(txt)out.content=txt;
+      const U=P.filter(p=>p.functionCall);if(!U.length)return txt||out.content;
+      C.push(c);C.push({role:'user',parts:U.map(p=>({functionResponse:{name:p.functionCall.name,response:{result:llmRun(out,p.functionCall.name,p.functionCall.args)}}}))})}}
+  else{const msgs=[{role:'system',content:sys},...hist.map(m=>({role:m.role,content:m.content}))];const tools=CHTOOLS.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.inputSchema}}));
+    for(let i=0;i<8;i++){const j=await llmPost('/chat/completions',{model,messages:msgs,tools},signal);
+      const m=j.choices&&j.choices[0]&&j.choices[0].message;if(!m){const e=new Error('No answer came back.');e.api=1;throw e}
+      if(m.content)out.content=m.content;const U=m.tool_calls||[];if(!U.length)return m.content||out.content;
+      msgs.push({role:'assistant',content:m.content||null,tool_calls:U});
+      U.forEach(u=>{let a={};try{a=JSON.parse(u.function.arguments||'{}')}catch(e){}msgs.push({role:'tool',tool_call_id:u.id,content:JSON.stringify(llmRun(out,u.function.name,a))})})}}
   return out.content||'The answer took too many lookups. Try a narrower question.'}
 function chToggle(o){CHAT.open=o==null?!CHAT.open:o;$('#chat').classList.toggle('open',CHAT.open);$('#chatBtn').classList.toggle('on',CHAT.open);$('#chatBtn').setAttribute('aria-expanded',CHAT.open);$('#chatBtn').setAttribute('aria-label',CHAT.open?'Close chat':'Open chat');if(CHAT.open){chRender();setTimeout(()=>$('#chIn').focus(),50)}}
 
