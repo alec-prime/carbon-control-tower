@@ -435,7 +435,7 @@ const ACT={};const ACTN={approve:'Approved',rebook:'Rebook requested',decline:'D
 const savedKg=i=>ACT[i]==='rebook'?avoidKg(i):ACT[i]==='decline'?TR.kg[i]:0;
 /* simulated: managers acted on every alert raised before the live window */
 const dec=i=>ACT[i]||(TOWER&&tier(i)&&!isLive(i)?'manager':null);
-const stBadge=i=>ACT[i]?`<span class="st ${ACT[i]}">${ACTN[ACT[i]]}</span>`:dec(i)?'<span class="st approve" title="Simulated: the manager acted on this alert before the live window">Manager decided</span>':'<span class="st pending">Pending</span>';
+const stBadge=i=>ACT[i]?`<span class="st ${ACT[i]}">${ACTN[ACT[i]]}</span>`:dec(i)?'<span class="st approve" title="The manager acted on this alert before the live window">Manager decided</span>':'<span class="st pending">Pending</span>';
 /* the presentation's example trip: the heaviest High-tier trip that was approved as booked */
 let HERO=-1;
 /* per-trip scenario at the policy settings: economy first, then rail, then video, then the long-haul cut (same order as the engine) */
@@ -519,7 +519,7 @@ const VIEWS={
   exec:{pkg:'tower',t:'Executive Summary',ic:'gauge',q:'Are we on target this month and this year?',tabs:['Executive summary','Policy impact']},
   comp:{pkg:'tower',t:'Compliance',ic:'shield',q:'How often do employees, units and the company follow each policy?',tabs:['Compliance']},
   adherence:{pkg:'tower',t:'Alert Inbox',ic:'bell',q:'Which bookings broke policy?',tabs:['Alert inbox']},
-  method:{pkg:'tower',t:'How This Is Simulated',ic:'book',q:'Where the simulated 2025 data comes from',tabs:['Simulation method']}};
+  method:{pkg:'tower',hide:1,t:'How This Is Simulated',ic:'book',q:'Where the simulated 2025 data comes from',tabs:['Simulation method']}};
 const PKG={explore:{n:'Data Exploration',home:'overview'},tower:{n:'Carbon Control Tower',home:'exec'}};
 /* Demo clock. Data Exploration: the extract is complete through Nov 2024. Control Tower: today = 30 Nov 2025, Sep-Nov 2025 is live. */
 const LIVE_MO=[9,10,11];const TODAY=()=>TOWER?'30 Nov 2025':'30 Nov 2024';const isLive=i=>TOWER?TR.bk[i]>=LIVE_FROM:LIVE_MO.includes(cellOf(i).mo);
@@ -533,7 +533,7 @@ function setPkg(pk){const tw=pk==='tower',was=TOWER;let fresh=false;
   TOWER=tw;TR=tw?SIMR.TR:BASE_TR;if(fresh){HERO=findHero();state.en.tier=HERO>=0?tier(HERO):-1}
   if(was!==tw||fresh){F.r=F.b=F.p=F.m=F.e=-1}
   COMPANY=null;
-  $('#navLinks').innerHTML=Object.entries(VIEWS).filter(([k,v])=>v.pkg===pk).map(([k,v])=>`<a href="#${k}" data-v="${k}" title="${v.t}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[v.ic]}</svg><span class="tx"><b>${v.t}</b></span></a>`).join('');
+  $('#navLinks').innerHTML=Object.entries(VIEWS).filter(([k,v])=>v.pkg===pk&&!v.hide).map(([k,v])=>`<a href="#${k}" data-v="${k}" title="${v.t}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[v.ic]}</svg><span class="tx"><b>${v.t}</b></span></a>`).join('');
   $('#navPk').textContent=PKG[pk].n;$('#crumbPkg').textContent=PKG[pk].n}
 $('#homeLogo').addEventListener('click',()=>go('overview'));
 function go(v,tab,fn){if(tab!=null)state.tab[v]=tab;if(fn)fn();if(location.hash.slice(1)===v)route();else location.hash=v}
@@ -547,8 +547,7 @@ function route(){let v=location.hash.slice(1);if(!VIEWS[v])v='overview';if(VIEWS
 function simBar(){const S=SIMSET,P=polNames();return `<div class="simbar"><b>SIMULATED FUTURE</b><span>Today is ${TODAY()} · policies live since 1 Jan 2025 · ${P.length?P.join(', '):'no policies enacted'} · 2030 target −${S.target}% · adherence improvement ${S.adh}%</span><span class="sp"></span>${cur!=='method'?goLink('How this is simulated','method'):''}${goLink('Edit scenario','sim')}</div>`}
 function render(){registry.length=0;hideTip();const view=$('#view');view.innerHTML='';
   $('#scopeStamp').textContent='';
-  $('#badgeSlot').innerHTML=TOWER?`<span class="badge" style="background:#F3F0FF;border-color:#CFC6F7;color:#3B2E7E" title="Simulated data: 2024 bookings replayed as 2025 with the scenario set on the Policy Simulator. Bookings from 16 Oct to 30 Nov 2025 are live."><i style="background:#7B61FF"></i>Simulated</span>`
-    :`<span class="badge" title="The data as booked, Dec 2023 – Jun 2025. The extract is complete through Nov 2024. The only policy applied is the lead-time rule coded in Celonis."><i style="background:#8B8B94"></i>As booked · lead-time rule only</span>`;
+  $('#badgeSlot').innerHTML=TOWER?'':`<span class="badge" title="The data as booked, Dec 2023 – Jun 2025. The extract is complete through Nov 2024. The only policy applied is the lead-time rule coded in Celonis."><i style="background:#8B8B94"></i>As booked · lead-time rule only</span>`;
   $('#scopeStamp').textContent=TOWER?'Today: '+TODAY():'';
   ({overview:vOverview,pexp:vPExp,process:vProcess,sim:vSim,trust:vTrust,exec:vExec,comp:vComp,adherence:vAlerts,method:vMethod})[cur](view,state.tab[cur]||0);
   if(TOWER){const b=document.createElement('div');b.style.padding='0 24px 24px';b.innerHTML=simBar();view.appendChild(b)}
@@ -1036,9 +1035,9 @@ function vAlert(view,i){const c=cellOf(i),A=alertList(),pos=A.L.indexOf(i),nxt=p
         <div class="ba" style="grid-template-columns:90px 1fr 80px"><b>Rebooked</b><div class="bar">${kg-av>0?`<i style="width:${(kg-av)/kg*100}%;background:var(--blue)"></i>`:''}<span class="avoid" style="flex:1">${t1(av)} t</span></div><span class="v" style="color:var(--blue)">${t1(kg-av)} t</span></div>`
         :`<div class="cs">This booking breaks only the ${nrules(i)?RULES.filter((r,k)=>rule(i,k)).map(r=>r.n.toLowerCase()).join(' and '):'no'} rule. Its carbon does not change unless the trip moves out of this month or is not taken.</div>`}</div></div>
     <div style="display:grid;gap:12px">
-      <div class="card"><div class="ct">Manager decision</div><div class="cs">${isLive(i)?'A new alert in the live window. Decisions are kept only while this page is open.':'Raised before the live window; the manager has already acted on it (simulated).'}</div>
+      <div class="card"><div class="ct">Manager decision</div><div class="cs">${isLive(i)?'A new alert in the live window. Decisions are kept only while this page is open.':'Raised before the live window; the manager has already acted on it.'}</div>
         <div class="acts" style="${isLive(i)?'':'display:none'}"><button class="a1 ${ACT[i]==='approve'?'on':''}" data-a="approve">Approve as booked</button><button class="a2 ${ACT[i]==='rebook'?'on':''}" data-a="rebook" ${opts.length?'':'disabled title="No greener option for this trip"'}>Ask to rebook · −${t1(av)} t</button><button class="a3 ${ACT[i]==='decline'?'on':''}" data-a="decline">Decline · −${t1(kg)} t</button></div>
-        <div class="note" style="margin-top:10px">Simulated booking: trip ${i+1} from 2024, replayed in ${MON(c.mo)} under the scenario.</div></div>
+        </div>
       <div class="card"><div class="ct">${empStr(TR.e[i])}'s record</div>
         <div class="stat"><span>Trips in 2025</span><b>${er.T.length}</b></div><div class="stat"><span>Rule breaks across those trips</span><b>${er.b}</b></div>
         <div class="stat"><span>Trips passing every rule</span><b>${pct(er.p5,er.T.length,0)} <span class="note">company ${pct(company().p5,company().n,0)}</span></b></div><div class="stat"><span>tCO₂e</span><b>${t1(er.kg)} t</b></div>
@@ -1070,7 +1069,7 @@ function vAdh(view){const AR=activeRules();const {all:o}=tstats(i=>tripIn(i));co
       <div class="note" style="margin-top:8px">Units pass each rule at about the same rate, so follow-up has to reach every unit and, within it, the employees who break the most rules.</div></div>`}
   const cap=Object.keys(ACT).filter(i=>tripIn(+i));const capKg=cap.reduce((a,i)=>a+savedKg(+i),0);
   const html=head(`Process adherence · ${scopeName}`,'Company, then business unit, then employee: pick a unit in the table or filter, then an employee, or type an employee number.')+crumbs+
-    tiles([{l:'Trips in scope',v:fmt(o.n),s:F.e>=0?'booked by this employee':'booked Jan–Nov 2025, simulated'},{l:`Passing all ${AR.length} booking rules`,v:pct(o.p5,o.n,0),s:`company ${pct(C.p5,C.n,0)}`,hl:1},{l:'Following the enacted policies',v:pct(o.a4,o.n,0),s:`company ${pct(C.a4,C.n,0)}`},{l:'Lead-time breaches',v:pct(o.r[0],o.n,1),s:`company ${pct(C.r[0],C.n,1)}`},{l:'Alerts waiting for a decision',v:fmt(o.pend),s:`${fmt(o.pendH)} High · ${goLink('Alert inbox','adherence:0')}`},{l:'Captured by decisions',v:fmt(capKg/1000,1)+' t',s:`${fmt(cap.length)} alerts rebooked, declined or approved`}])+
+    tiles([{l:'Trips in scope',v:fmt(o.n),s:F.e>=0?'booked by this employee':'booked Jan–Nov 2025'},{l:`Passing all ${AR.length} booking rules`,v:pct(o.p5,o.n,0),s:`company ${pct(C.p5,C.n,0)}`,hl:1},{l:'Following the enacted policies',v:pct(o.a4,o.n,0),s:`company ${pct(C.a4,C.n,0)}`},{l:'Lead-time breaches',v:pct(o.r[0],o.n,1),s:`company ${pct(C.r[0],C.n,1)}`},{l:'Alerts waiting for a decision',v:fmt(o.pend),s:`${fmt(o.pendH)} High · ${goLink('Alert inbox','adherence:0')}`},{l:'Captured by decisions',v:fmt(capKg/1000,1)+' t',s:`${fmt(cap.length)} alerts rebooked, declined or approved`}])+
     `<div class="card"><div class="ct">Rule by rule</div>${table([{h:'Rule'},{h:'What it asks'},{h:'Trips breaking it',r:1},{h:'Passing',r:1},{h:'Company',r:1},{h:'Difference',r:1},{h:'tCO2e on breaking trips',r:1},{h:''}],
       AR.map(k=>[RULES[k],k]).map(([r,k])=>{const a=pr(o.r[k],o.n),b=pr(C.r[k],C.n),d=a-b;return [`<b>${r.k}</b> · ${r.n}`,`<span class="note">${r.d}</span>`,fmt(o.r[k]),a.toFixed(0)+'%',b.toFixed(0)+'%',lvl?(Math.abs(d)<0.5?'0 pts':`<span class="${d<0?'over':'under'}">${(d>0?'+':'−')+Math.abs(d).toFixed(0)} pts</span>`):'–',fmt(o.rkg[k]/1000),o.r[k]?goLink('Alerts','adherence:0:'+k):'']}))}</div>${drill}
 `;
@@ -1294,25 +1293,25 @@ function vImpact(view,tab){if(tab>0){vPolicyTab(view,tab);return}const AR=active
     return `<div class="card kc"><div style="display:flex;justify-content:space-between;align-items:center"><div class="eb">${q.n}</div><span class="st ${on?'approve':'pending'}">${on?'Enacted':'Off'}</span></div>
       <div class="hd" style="min-height:0;margin-bottom:6px">${KL[r]}</div>
       <div style="display:flex;align-items:baseline;gap:10px"><span class="big" style="font-size:34px">${fmt(b)}</span><span class="${ch<0?'under':ch>0?'over':''}" style="font-size:14px">${a?(ch>0?'+':ch<0?'−':'')+Math.abs(ch).toFixed(0)+'%':'–'}</span></div>
-      <div class="lab">2024 as booked</div><div class="row"><div class="tr"><i style="width:${a/mx*100}%;background:var(--act)"></i></div><span class="pv">${fmt(a)}</span></div>
-      <div class="lab">2025 simulated</div><div class="row"><div class="tr"><i style="width:${b/mx*100}%;background:var(--blue)"></i></div><span class="pv">${fmt(b)}</span></div>
+      <div class="lab">2024</div><div class="row"><div class="tr"><i style="width:${a/mx*100}%;background:var(--act)"></i></div><span class="pv">${fmt(a)}</span></div>
+      <div class="lab">2025</div><div class="row"><div class="tr"><i style="width:${b/mx*100}%;background:var(--blue)"></i></div><span class="pv">${fmt(b)}</span></div>
       <div class="stat" style="margin-top:10px"><span>Carbon reduction, t</span><b class="under">${fmt(all.sv[r-1]/1000)}</b></div>
       <div style="margin-top:6px;display:flex;justify-content:space-between"><span></span>${b?goLink(`${fmt(b)} alerts`,'adherence'):'<span class="note">no alerts</span>'}</div></div>`};
   const html=head('','')+
     `<div class="g4">${POLS.map(kcard2).join('')}</div>`+SEC('ALL FOUR TOGETHER')+
-    tiles([{l:'2024 as booked',v:fmt(all.B/1000)+' <span class="u">t</span>',s:'Jan–Nov 2024'},{l:'2025 simulated',v:fmt(all.S/1000)+' <span class="u">t</span>',s:'Jan–Nov 2025, after decisions in this session'},{l:'Carbon reduction, Jan–Nov',v:cut.toFixed(1)+'%',s:'while adherence builds up'},{l:`Reduction in Nov vs the ${T}% target`,v:rr.toFixed(1)+'%',hl:1,s:`<span class="${d>=0?'under':'over'}">${(d>=0?'+':'−')+Math.abs(d).toFixed(1)} pts</span> · Nov 2025 vs Nov 2024`},{l:'Trips not taken',v:fmt(all.n0-all.n),s:`${pct(all.n0-all.n,all.n0)} of trips · held by video or deferred`}])+
+    tiles([{l:'2024',v:fmt(all.B/1000)+' <span class="u">t</span>',s:'Jan–Nov 2024'},{l:'2025',v:fmt(all.S/1000)+' <span class="u">t</span>',s:'Jan–Nov 2025, after decisions in this session'},{l:'Carbon reduction, Jan–Nov',v:cut.toFixed(1)+'%',s:'while adherence builds up'},{l:`Reduction in Nov vs the ${T}% target`,v:rr.toFixed(1)+'%',hl:1,s:`<span class="${d>=0?'under':'over'}">${(d>=0?'+':'−')+Math.abs(d).toFixed(1)} pts</span> · Nov 2025 vs Nov 2024`},{l:'Trips not taken',v:fmt(all.n0-all.n),s:`${pct(all.n0-all.n,all.n0)} of trips · held by video or deferred`}])+
     `<div class="g2"><div class="card"><div class="ct">From 2024 to 2025 (t)</div><div class="cs">Carbon reduction from each enacted policy, Jan–Nov</div><div id="iWf"></div></div>
-      <div class="card"><div class="ct">Monthly emissions: 2024 vs 2025</div><div class="cs">tCO2e by booking month</div><div id="iLn"></div><div class="legend2" style="justify-content:center"><span><i style="background:#8B8B94"></i>2024 as booked</span><span><i style="background:#0F1F42"></i>Target: 2024 less ${T}%</span><span><i style="background:#2F49F6"></i>2025 simulated</span></div></div></div>
+      <div class="card"><div class="ct">Monthly emissions: 2024 vs 2025</div><div class="cs">tCO2e by booking month</div><div id="iLn"></div><div class="legend2" style="justify-content:center"><span><i style="background:#8B8B94"></i>2024</span><span><i style="background:#0F1F42"></i>Target: 2024 less ${T}%</span><span><i style="background:#2F49F6"></i>2025</span></div></div></div>
     `;
   view.appendChild(page(html));
   mount($('#iWf'),(c,W)=>waterfall(c,W,all.B/1000,P.map(q=>[q.sn,all.sv[q.r-1]/1000]),all.S/1000,null,T,['2024','2025']));
   const ms=TW_MO.map(m=>MON(m).slice(0,3)),bm=TW_MO.map(m=>(byM[m]||z()).B/1000);
-  mount($('#iLn'),(c,W)=>line(c,W,{x:ms,h:300,series:[{n:'2024 as booked',v:bm,c:'#8B8B94',dash:'4 3'},{n:'Target',v:bm.map(v=>v*(1-T/100)),c:'#0F1F42',dash:'6 4'},{n:'2025 simulated',v:TW_MO.map(m=>(byM[m]||z()).S/1000),c:'#2F49F6'}]}))}
+  mount($('#iLn'),(c,W)=>line(c,W,{x:ms,h:300,series:[{n:'2024',v:bm,c:'#8B8B94',dash:'4 3'},{n:'Target',v:bm.map(v=>v*(1-T/100)),c:'#0F1F42',dash:'6 4'},{n:'2025',v:TW_MO.map(m=>(byM[m]||z()).S/1000),c:'#2F49F6'}]}))}
 
 /* ============================== CONTROL TOWER: ONE TAB PER POLICY ============================== */
 function vPolicyTab(view,r){const q=POLS.find(x=>x.r===r),on=SIMSET[q.k];
   const KL={1:'Trips with a premium seat',2:'Internal meetings flown',3:'Trips flying a rail corridor',4:'Long-haul trips over unit budget'}[r];
-  const html0=head(`${q.n}: ${KL.toLowerCase()}`,`${q.d}. Simulated Jan–Nov 2025 against the same months of 2024, as booked.`);
+  const html0=head(`${q.n}: ${KL.toLowerCase()}`,`${q.d}.`);
   if(!on){view.appendChild(page(html0+`<div class="card empty">This policy is off in this scenario. Turn it on in ${goLink('Policy settings','sim')}</div>`));return}
   const z=()=>({n24:0,b24:0,kg24:0,n25:0,b25:0,kg25:0,sv:0}),all=z(),byB={},byM={},rt={};
   for(let i=0;i<NT;i++){const c=cellOf(i);if(c.mo<1||c.mo>11||!match(c))continue;const g=[all,byB[c.bi]||(byB[c.bi]=z()),byM[c.mo]||(byM[c.mo]=z())];
@@ -1326,13 +1325,13 @@ function vPolicyTab(view,r){const q=POLS.find(x=>x.r===r),on=SIMSET[q.k];
       {l:'Change',v:(ch>0?'+':ch<0?'−':'')+Math.abs(ch).toFixed(0)+'%',cls:ch<=0?'good':'bad',s:'2025 vs 2024'},
       {l:'Carbon reduction from this policy',v:fmt(all.sv/1000)+' <span class="u">t</span>',cls:'good',s:'Jan–Nov 2025'},
       {l:'Adherence',v:ad.toFixed(0)+'%',s:`of bookings that would break it · ${goLink(`${fmt(all.b25)} alerts`,'adherence')}`}])+
-    `<div class="g2"><div class="card"><div class="ct">${KL} by month</div><div class="cs">2024 as booked vs 2025 simulated</div><div id="pM"></div><div class="legend2" style="justify-content:center"><span><i style="background:#8B8B94"></i>2024 as booked</span><span><i style="background:#2F49F6"></i>2025 simulated</span></div></div>
+    `<div class="g2"><div class="card"><div class="ct">${KL} by month</div><div class="cs">2024 vs 2025</div><div id="pM"></div><div class="legend2" style="justify-content:center"><span><i style="background:#8B8B94"></i>2024</span><span><i style="background:#2F49F6"></i>2025</span></div></div>
       <div class="card"><div class="ct">Where it still happens</div><div class="cs">Top routes for the ${fmt(all.b25)} bookings that still break the rule in 2025</div>
         ${R.length?table([{h:'Route'},{h:'Bookings',r:1},{h:'tCO2e',r:1}],R.map(([k,o])=>[OPS.ROUTES[k].replace(' -> ',' → '),fmt(o.n),fmt(o.kg/1000,1)])):'<div class="empty">None.</div>'}</div></div>
     <div class="card"><div class="ct">By business unit</div>${table([{h:'Business unit'},{h:'2024',r:1},{h:'Per 100 trips',r:1},{h:'2025',r:1},{h:'Per 100 trips',r:1},{h:'Change',r:1},{h:'Carbon reduction, t',r:1}],
       Object.entries(byB).sort((x,y)=>y[1].b24-x[1].b24).map(([b,o])=>{const d=o.b24?(o.b25/o.b24-1)*100:0;return Object.assign([DATA.BU[b],fmt(o.b24),(o.b24/o.n24*100).toFixed(1),fmt(o.b25),o.n25?(o.b25/o.n25*100).toFixed(1):'–',`<span class="${d<=0?'under':'over'}">${(d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(0)}%</span>`,fmt(o.sv/1000)],{_cls:+b===F.b?'sel':''})}))}</div>`;
   view.appendChild(page(html));
-  mount($('#pM'),(c,W)=>line(c,W,{x:TW_MO.map(m=>MON(m).slice(0,3)),h:260,series:[{n:'2024 as booked',v:TW_MO.map(m=>(byM[m]||z()).b24),c:'#8B8B94',dash:'4 3'},{n:'2025 simulated',v:TW_MO.map(m=>(byM[m]||z()).b25),c:'#2F49F6'}]}))}
+  mount($('#pM'),(c,W)=>line(c,W,{x:TW_MO.map(m=>MON(m).slice(0,3)),h:260,series:[{n:'2024',v:TW_MO.map(m=>(byM[m]||z()).b24),c:'#8B8B94',dash:'4 3'},{n:'2025',v:TW_MO.map(m=>(byM[m]||z()).b25),c:'#2F49F6'}]}))}
 
 /* ============================== CONTROL TOWER: HOW THIS IS SIMULATED ============================== */
 function vMethod(view){const S=SIMSET,R=SIMR,AR=activeRules();
