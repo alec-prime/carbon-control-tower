@@ -533,7 +533,7 @@ function setPkg(pk){const tw=pk==='tower',was=TOWER;let fresh=false;
   TOWER=tw;TR=tw?SIMR.TR:BASE_TR;if(fresh){HERO=findHero();state.en.tier=HERO>=0?tier(HERO):-1}
   if(was!==tw||fresh){F.r=F.b=F.p=F.m=F.e=-1}
   COMPANY=null;
-  $('#navLinks').innerHTML=Object.entries(VIEWS).filter(([k,v])=>v.pkg===pk).map(([k,v])=>`<a href="#${k}" data-v="${k}" title="${v.t}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[v.ic]}</svg><span class="tx"><b>${v.t}</b><small>${v.q}</small></span></a>`).join('');
+  $('#navLinks').innerHTML=Object.entries(VIEWS).filter(([k,v])=>v.pkg===pk).map(([k,v])=>`<a href="#${k}" data-v="${k}" title="${v.t}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[v.ic]}</svg><span class="tx"><b>${v.t}</b></span></a>`).join('');
   $('#navPk').textContent=PKG[pk].n;$('#crumbPkg').textContent=PKG[pk].n}
 $('#homeLogo').addEventListener('click',()=>go('overview'));
 function go(v,tab,fn){if(tab!=null)state.tab[v]=tab;if(fn)fn();if(location.hash.slice(1)===v)route();else location.hash=v}
