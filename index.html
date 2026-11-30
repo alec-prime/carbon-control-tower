@@ -304,6 +304,31 @@ svg text{font-family:Inter,system-ui,sans-serif}
 .splash .bar{width:0;height:5px;background:#8DFB6B;border-radius:3px;transition:width .9s cubic-bezier(.2,.8,.2,1)}
 .splash .stage.on .bar{width:220px}
 .splash .skip{position:absolute;bottom:28px;left:0;right:0;text-align:center;font-size:12px;color:#5E5E5E;letter-spacing:.06em}
+/* chat: a right-hand panel in the Control Tower that asks Claude about the Tower's data */
+.chatbtn{display:none}.tower .chatbtn{display:inline-flex}
+.chatbtn.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.chat{position:fixed;top:48px;right:0;bottom:0;width:400px;max-width:100vw;background:#fff;border-left:1px solid var(--border);box-shadow:-8px 0 24px rgba(15,31,66,.08);z-index:80;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .18s ease;visibility:hidden}
+.chat.open{transform:none;visibility:visible}
+.app.chatopen .main{margin-right:400px}
+.chat .hd{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border-2)}
+.chat .hd b{flex:1;font-size:14px}
+.chat .hd button{border:0;background:none;font-size:16px;color:var(--ink-2);cursor:pointer;width:32px;height:32px;border-radius:6px}
+.chat .hd button:hover{background:#F4F5FA}
+.chat .log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.chat .msg{max-width:92%;padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat .msg.u{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:3px}
+.chat .msg.a{align-self:flex-start;background:#F4F5FA;color:var(--ink);border-bottom-left-radius:3px}
+.chat .msg.a.err{background:#FFF1EC;color:#8A1F07}
+.chat .msg .tl{display:block;font-size:11px;color:var(--ink-3);margin-top:6px}
+.chat .intro{font-size:12.5px;color:var(--ink-2);line-height:1.5}
+.chat .sugg{display:flex;flex-wrap:wrap;gap:6px}
+.chat .sugg button{border:1px solid var(--border);background:#fff;border-radius:14px;padding:6px 10px;font-size:12px;cursor:pointer;text-align:left}
+.chat .sugg button:hover{border-color:var(--blue);color:var(--blue)}
+.chat form{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--border-2)}
+.chat textarea{flex:1;resize:none;border:1px solid var(--border);border-radius:8px;padding:9px 10px;font:inherit;font-size:13px;min-height:42px;max-height:140px}
+.chat textarea:focus{outline:2px solid var(--blue-soft);border-color:var(--blue)}
+.chat form button{border:0;background:var(--blue);color:#fff;border-radius:8px;padding:0 14px;font-weight:600;cursor:pointer;min-height:42px}
+.chat form button:disabled{background:#B4B8C8;cursor:default}
 </style>
 </head>
 <body>
@@ -313,6 +338,7 @@ svg text{font-family:Inter,system-ui,sans-serif}
     <div class="sp"></div>
     <span id="badgeSlot"></span>
     <span class="stamp" id="scopeStamp"></span>
+    <button class="pill chatbtn" id="chatBtn" type="button" aria-controls="chat" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button>
   </header>
   <nav class="nav">
     <div class="brand"><svg viewBox="0 0 32 32" width="28" height="28" id="homeLogo" style="cursor:pointer" role="link" aria-label="Back to Data Exploration"><rect x="2" y="2" width="28" height="28" rx="8" fill="#8DFB6B"/><path d="M16 8c-3 4-6 7-6 11a6 6 0 0 0 12 0c0-4-3-7-6-11z" fill="#0F1F42"/></svg><div><b>Carbon Control Tower</b><span>Business travel · Net Zero 2030</span></div></div>
@@ -324,6 +350,7 @@ svg text{font-family:Inter,system-ui,sans-serif}
     <div id="view"></div>
   </main>
 </div>
+<aside class="chat" id="chat" aria-label="Ask the Control Tower"><div class="hd"><b>Ask the Control Tower</b><button type="button" id="chNew" title="New conversation" aria-label="New conversation">↺</button><button type="button" id="chX" aria-label="Close chat">✕</button></div><div class="log" id="chLog" aria-live="polite"></div><form id="chForm"><textarea id="chIn" rows="1" placeholder="Ask about emissions, compliance or alerts" aria-label="Your question"></textarea><button id="chSend" type="submit">Send</button></form></aside>
 <div class="tip" id="tip"></div>
 <div class="modal" id="modal"><div class="box"><div style="display:flex;align-items:center;margin-bottom:10px"><b id="mTitle" style="flex:1;font-size:14px"></b><span style="cursor:pointer;color:var(--ink-3)" id="mClose">✕</span></div><div class="note" id="mNote"></div><pre id="mBody"></pre><div style="display:flex;gap:8px;justify-content:flex-end"><button class="pill" id="mCopy">Copy text</button><button class="pill primary" id="mDone">Done</button></div></div></div>
 
@@ -534,7 +561,8 @@ function setPkg(pk){const tw=pk==='tower',was=TOWER;let fresh=false;
   if(was!==tw||fresh){F.r=F.b=F.p=F.m=F.e=-1}
   COMPANY=null;
   $('#navLinks').innerHTML=Object.entries(VIEWS).filter(([k,v])=>v.pkg===pk&&!v.hide).map(([k,v])=>`<a href="#${k}" data-v="${k}" title="${v.t}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[v.ic]}</svg><span class="tx"><b>${v.t}</b></span></a>`).join('');
-  $('#navPk').textContent=PKG[pk].n;$('#crumbPkg').textContent=PKG[pk].n}
+  $('#navPk').textContent=PKG[pk].n;$('#crumbPkg').textContent=PKG[pk].n;
+  document.querySelector('.app').classList.toggle('tower',tw);if(!tw&&typeof CHAT!=='undefined'&&CHAT.open)chToggle(false);if(fresh&&typeof CHAT!=='undefined'){CHAT.msgs=[]}}
 $('#homeLogo').addEventListener('click',()=>go('overview'));
 function go(v,tab,fn){if(tab!=null)state.tab[v]=tab;if(fn)fn();if(location.hash.slice(1)===v)route();else location.hash=v}
 let ENTERED=false;   // the Control Tower opens only from the Policy Simulator's Enter button
@@ -554,6 +582,9 @@ function render(){registry.length=0;hideTip();const view=$('#view');view.innerHT
   if(TOWER){const b=document.createElement('div');b.style.padding='0 24px 24px';b.innerHTML=simBar();view.appendChild(b)}
   bindFilters();bindGo(view)}
 addEventListener('hashchange',route);
+$('#chatBtn').onclick=()=>chToggle();$('#chX').onclick=()=>chToggle(false);$('#chNew').onclick=()=>{if(CHAT.busy&&CHAT.ctl)CHAT.ctl.abort();CHAT.msgs=[];CHAT.busy=false;chRender()};
+$('#chForm').onsubmit=e=>{e.preventDefault();const t=$('#chIn');const q=t.value;t.value='';chAsk(q)};
+$('#chIn').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chForm').requestSubmit()}};
 function page(html){const d=document.createElement('div');d.className='page';d.innerHTML=html;return d}
 function bindGo(root){root.querySelectorAll('[data-go]').forEach(a=>{if(a._go)return;a._go=1;a.addEventListener('click',e=>{e.preventDefault();const [v,t,r]=a.dataset.go.split(':');go(v,t===undefined||t===''?null:+t,()=>{if(v==='adherence'&&r!==undefined){state.en.rules=r===''?0:1<<+r;state.en.tier=-1;state.en.status='all';state.en.win='all';resetPaging()}})})})}
 const goLink=(txt,to)=>`<a class="lnk" href="#" data-go="${to}">${txt} →</a>`;
@@ -1268,6 +1299,74 @@ function vAlerts(view){if(state.en.sel>=0){vAlert(view,state.en.sel);return}
   const p=page(html);view.appendChild(p);cpBind(p);
   const mo=$('#more');if(mo)mo.onclick=()=>{E.n+=40;render()};
   p.querySelectorAll('tr[data-i]').forEach(r=>r.onclick=()=>{E.sel=+r.dataset.i;render();$('#main').scrollTop=0})}
+
+/* ============================== CONTROL TOWER: CHAT ============================== */
+/* Ask Claude about the Tower. Claude has no memory between calls, so each call carries the instructions and the conversation, and
+   answers by calling the page's own query functions below (which read the same data the dashboards show). */
+const CHAT={open:false,msgs:[],busy:false,ctl:null,sample:undefined};
+const MONN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function chMonth(v){if(v==null||v==='')return null;if(typeof v==='number')return v>=1&&v<=11?v:null;const s=String(v).toLowerCase().trim();
+  const n=parseInt(s.replace(/^\d{4}-/,''),10);if(!isNaN(n)&&n>=1&&n<=11)return n;const k=MONN.findIndex(x=>x.toLowerCase().startsWith(s.slice(0,3)));return k>=0&&k<11?k+1:null}
+function chBU(v){if(!v)return -1;const s=String(v).toLowerCase();let k=DATA.BU.findIndex(b=>b.toLowerCase()===s);if(k<0)k=DATA.BU.findIndex(b=>b.toLowerCase().includes(s)||s.includes(b.toLowerCase()));return k}
+const chR=(v,d=1)=>Math.round(v*10**d)/10**d;
+const chTgt=()=>{const T=SIMSET.target,B0=TW_MO.reduce((a,x)=>a+SIMR.bm[x],0)/1000/TW_MO.length;return x=>B0*Math.pow(1-T/100,Math.min(x,11)/11)};
+function chScope(a){const g=(a.grain||'company').toLowerCase();if(g.startsWith('bus')||g==='bu'){const b=chBU(a.name);if(b<0)throw new Error('Unknown business unit. Units: '+DATA.BU.join(', '));return {label:DATA.BU[b],pred:i=>cellOf(i).bi===b}}
+  if(g.startsWith('emp')){const e=empCode(a.name);if(e<0)throw new Error('Employee numbers look like M1032-M5003');return {label:empStr(e),pred:i=>TR.e[i]===e}}
+  return {label:'Company',pred:()=>true}}
+const CHTOOLS=[
+ {name:'get_overview',description:'Scenario settings, year-to-date and monthly emissions against target (tCO2e), and alert counts for 2025. Start here for general questions.',inputSchema:{type:'object',properties:{}},
+  execute(){const tg=chTgt(),mo={};let al=0,open=0;for(let i=0;i<NT;i++){if(!ex(i))continue;const m=cellOf(i).mo;if(m<1||m>11)continue;mo[m]=(mo[m]||0)+TR.kg[i]-savedKg(i);if(tier(i)){al++;if(!dec(i))open++}}
+    const ytd=TW_MO.reduce((a,m)=>a+(mo[m]||0),0)/1000,yt=TW_MO.reduce((a,m)=>a+tg(m),0);
+    return {today:TODAY(),policies_enacted:polNames(),target_reduction_2030_pct:SIMSET.target,adherence_improvement_pct:SIMSET.adh,
+      ytd_jan_nov_2025_t:chR(ytd,0),ytd_target_t:chR(yt,0),ytd_vs_target_pct:chR((ytd/yt-1)*100),
+      by_month:TW_MO.map(m=>({month:MON(m),actual_t:chR((mo[m]||0)/1000,0),target_t:chR(tg(m),0),baseline_2024_t:chR(SIMR.bm[m]/1000,0)})),
+      alerts_2025:al,alerts_open:open,live_window:'16 Oct – 30 Nov 2025'}}},
+ {name:'get_policy_impact',description:'The four policy KPIs: bookings that broke each policy in 2024 vs 2025 (Jan–Nov) and carbon reduced by each policy, optionally for one business unit.',inputSchema:{type:'object',properties:{business_unit:{type:'string'}}},
+  execute(a){const b=chBU(a.business_unit);if(a.business_unit&&b<0)throw new Error('Unknown business unit');const r24=[0,0,0,0,0],r25=[0,0,0,0,0],sv=[0,0,0,0];let B=0,S=0;
+    for(let i=0;i<NT;i++){const c=cellOf(i);if(c.mo<1||c.mo>11||(b>=0&&c.bi!==b))continue;B+=BASE_TR.kg[i];if(ex(i))S+=TR.kg[i]-savedKg(i);for(let r=1;r<5;r++){r24[r]+=(BASE_TR.f[i]>>r)&1;if(ex(i))r25[r]+=rule(i,r)}for(let q=0;q<4;q++)sv[q]+=TR.sv[q][i]}
+    return {scope:b>=0?DATA.BU[b]:'Company',total_2024_t:chR(B/1000,0),total_2025_t:chR(S/1000,0),reduction_pct:chR((1-S/B)*100),
+      policies:POLS.map(q=>({policy:q.n,enacted:!!SIMSET[q.k],kpi:PXKL[q.r],bookings_2024:r24[q.r],bookings_2025:r25[q.r],carbon_reduced_t:chR(sv[q.r-1]/1000,0)}))}}},
+ {name:'get_compliance',description:'Adherence to each enacted policy (share of the bookings a policy applies to that followed it) for the company, a business unit or an employee, for one month (default November 2025) or the whole year, plus the most common booking-process variants.',
+  inputSchema:{type:'object',properties:{grain:{type:'string',enum:['company','business_unit','employee']},name:{type:'string',description:'business unit name or employee number'},month:{type:'string',description:'Jan to Nov 2025, or "year" for Jan–Nov'}}},
+  execute(a){const sc=chScope(a),yr=String(a.month||'').toLowerCase().startsWith('y'),m=yr?null:(chMonth(a.month)||11);const pred=i=>sc.pred(i)&&(yr?cellOf(i).mo>=1&&cellOf(i).mo<=11:cellOf(i).mo===m);
+    const A=cpAdh(pred),C=cpAdh(i=>yr?cellOf(i).mo>=1&&cellOf(i).mo<=11:cellOf(i).mo===m);const VC={};let n=0;for(let i=0;i<NT;i++){if(!ex(i)||!pred(i))continue;n++;const v=PEX.TV[i];if(v>=0)VC[v]=(VC[v]||0)+1}
+    const AN=PEX.ACT.map(x=>x[0]);
+    return {scope:sc.label,period:yr?'Jan–Nov 2025':MON(m),trips:n,
+      adherence:POLS.map(q=>({policy:q.n,enacted:!!SIMSET[q.k],applies_to:A.w[q.r],followed:A.c[q.r],adherence_pct:A.w[q.r]?chR(A.c[q.r]/A.w[q.r]*100):null,company_pct:C.w[q.r]?chR(C.c[q.r]/C.w[q.r]*100):null})),
+      top_variants:Object.entries(VC).sort((x,y)=>y[1]-x[1]).slice(0,3).map(([v,c])=>({trips:c,share_pct:chR(c/n*100),steps:PEX.VAR[+v][0].map(k=>AN[k]).join(' → ')}))}}},
+ {name:'compliance_by_month',description:'Monthly adherence to each enacted policy, Jan–Nov 2025, for the company, a business unit or an employee.',inputSchema:{type:'object',properties:{grain:{type:'string',enum:['company','business_unit','employee']},name:{type:'string'}}},
+  execute(a){const sc=chScope(a);return {scope:sc.label,months:TW_MO.map(m=>{const x=cpAdh(i=>cellOf(i).mo===m&&sc.pred(i));return {month:MON(m),...Object.fromEntries(POLS.filter(q=>SIMSET[q.k]).map(q=>[q.sn+'_pct',x.w[q.r]?chR(x.c[q.r]/x.w[q.r]*100):null]))}})}}},
+ {name:'list_alerts',description:'Process alerts (bookings that broke at least one enacted rule) in 2025, newest first, with counts by tier and status. Filter by business unit, employee, month, tier (1 low, 2 medium, 3 high) or status (open, decided).',
+  inputSchema:{type:'object',properties:{business_unit:{type:'string'},employee:{type:'string'},month:{type:'string'},tier:{type:'integer'},status:{type:'string',enum:['open','decided']},limit:{type:'integer'}}},
+  execute(a){const b=chBU(a.business_unit),e=a.employee?empCode(a.employee):-1,m=chMonth(a.month);const L=[],cnt={low:0,medium:0,high:0,open:0,decided:0};
+    for(let i=0;i<NT;i++){if(!ex(i))continue;const t=tier(i);if(!t)continue;const c=cellOf(i);if(c.mo<1||c.mo>11||D0.getTime()+TR.bk[i]*864e5>Date.UTC(2025,10,30,23))continue;
+      if(b>=0&&c.bi!==b||e>=0&&TR.e[i]!==e||m&&c.mo!==m||a.tier&&t!==a.tier)continue;const d=!!dec(i);if(a.status==='open'&&d||a.status==='decided'&&!d)continue;
+      cnt[['','low','medium','high'][t]]++;cnt[d?'decided':'open']++;L.push(i)}
+    L.sort((x,y)=>TR.bk[y]-TR.bk[x]);
+    return {total:L.length,counts:cnt,alerts:L.slice(0,Math.min(a.limit||10,25)).map(i=>({trip:i+1,booked:dstr(TR.bk[i]),employee:empStr(TR.e[i]),business_unit:DATA.BU[cellOf(i).bi],route:routeName(i),mode:modeName(i),tier:TIERN[tier(i)],rules_broken:RULES.filter((r,k)=>rule(i,k)).map(r=>r.n),tco2e:chR(TR.kg[i]/1000,2),status:ACT[i]?ACTN[ACT[i]]:dec(i)?'Manager decided':'Open'}))}}},
+ {name:'business_units',description:'Every business unit in 2025 (Jan–Nov): trips, tCO2e, 2024 tCO2e, reduction, alerts and alert rate.',inputSchema:{type:'object',properties:{}},
+  execute(){const z=()=>({trips:0,kg:0,kg24:0,al:0});const G=DATA.BU.map(z);for(let i=0;i<NT;i++){const c=cellOf(i);if(c.mo<1||c.mo>11)continue;const g=G[c.bi];g.kg24+=BASE_TR.kg[i];if(!ex(i))continue;g.trips++;g.kg+=TR.kg[i]-savedKg(i);if(tier(i))g.al++}
+    return DATA.BU.map((b,k)=>({business_unit:b,trips:G[k].trips,tco2e_2025:chR(G[k].kg/1000,0),tco2e_2024:chR(G[k].kg24/1000,0),reduction_pct:chR((1-G[k].kg/G[k].kg24)*100),alerts:G[k].al,alert_rate_pct:chR(G[k].al/G[k].trips*100)})).sort((x,y)=>y.tco2e_2025-x.tco2e_2025)}},
+];
+function chSystem(){return `You are the assistant inside the Travel Carbon Control Tower, a Celonis-style dashboard that tracks a company's business-travel carbon against its Net Zero 2030 target. Today is ${TODAY()}. The data covers bookings from January to November 2025, with the enacted travel policies (${polNames().join(', ')||'none'}) live since 1 January 2025 and a ${SIMSET.target}% reduction target; 2024 is the comparison year. Alerts from 16 Oct to 30 Nov 2025 are still open for a manager's decision.
+Answer questions about this data by calling the tools; never invent figures. Be brief and direct: lead with the answer, give the key numbers with units (tCO2e, %, trips) and the period they cover, then at most a few short lines of supporting detail. Use plain text with short "- " lists where helpful, no tables or markdown headings. If a question is outside what the tools return, say so plainly.`}
+function chRender(){const log=$('#chLog');if(!log)return;log.innerHTML='';
+  if(!CHAT.msgs.length){const i=document.createElement('div');i.className='intro';i.textContent='Ask about emissions, targets, policy compliance or alerts in the Control Tower.';log.appendChild(i);
+    const s=document.createElement('div');s.className='sugg';['Are we on track for the year?','Which policy is saving the most carbon?','Which business unit has the most open alerts?','How is Sales complying with economy by default this month?'].forEach(q=>{const b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=()=>chAsk(q);s.appendChild(b)});log.appendChild(s)}
+  CHAT.msgs.forEach(m=>{const d=document.createElement('div');d.className='msg '+(m.role==='user'?'u':'a')+(m.err?' err':'');d.textContent=m.content||(m.role==='assistant'?'Thinking…':'');if(m.tools){const t=document.createElement('span');t.className='tl';t.textContent='Looked up: '+m.tools.join(', ');d.appendChild(t)}log.appendChild(d)});
+  log.scrollTop=log.scrollHeight;$('#chSend').disabled=CHAT.busy}
+async function chAsk(q){q=(q||'').trim();if(!q||CHAT.busy)return;
+  if(CHAT.sample===undefined)CHAT.sample=window.claude&&claude.use?await claude.use('sample'):null;
+  CHAT.msgs.push({role:'user',content:q});
+  if(!CHAT.sample){CHAT.msgs.push({role:'assistant',content:'The chat needs Claude, which is only available when this app is opened in Claude.',err:1});chRender();return}
+  const out={role:'assistant',content:'',tools:[]};CHAT.msgs.push(out);CHAT.busy=true;chRender();
+  const hist=CHAT.msgs.filter(m=>m!==out&&!m.err).map(m=>({role:m.role,content:m.content}));hist[0]={role:'user',content:chSystem()+'\n\nQuestion: '+hist[0].content};
+  CHAT.ctl=new AbortController();
+  const tools=CHTOOLS.map(t=>({...t,execute:inp=>{const nm=t.name.replace(/_/g,' ');if(!out.tools.includes(nm)){out.tools.push(nm);chRender()}return t.execute(inp||{})}}));
+  try{const r=await CHAT.sample(hist,{tools,cache:false,signal:CHAT.ctl.signal,onText:({text})=>{out.content=text;chRender()}});out.content=r.text||out.content||'No answer came back.'}
+  catch(e){out.err=1;out.content=e&&e.code==='rate_limited'?'Too many questions at once. Wait a moment and ask again.':e&&e.code==='not_granted'?'Claude is not available for this page.':'Something went wrong: '+((e&&e.message)||'no answer')}
+  if(!out.tools.length)delete out.tools;CHAT.busy=false;chRender()}
+function chToggle(o){CHAT.open=o==null?!CHAT.open:o;$('#chat').classList.toggle('open',CHAT.open);document.querySelector('.app').classList.toggle('chatopen',CHAT.open);$('#chatBtn').classList.toggle('on',CHAT.open);$('#chatBtn').setAttribute('aria-expanded',CHAT.open);if(CHAT.open){chRender();setTimeout(()=>$('#chIn').focus(),50)}registry.forEach(x=>x.r&&x.r())}
 
 /* ============================== SPLASH: from Data Exploration into the Control Tower ============================== */
 function playSplash(onReady){
