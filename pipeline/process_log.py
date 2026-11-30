@@ -32,6 +32,9 @@ EDGES += [[-1, idx[k], int(v), 0] for k, v in first.items()] + [[idx[k], -2, int
 seq = e.groupby('TripID').EventName.apply(lambda x: '|'.join(x)); vc = seq.value_counts(); t['seq'] = seq
 chg = t[t.nm2 != ''].seq.value_counts(); up = t[t.nm2.isin(['Business', 'First'])].seq.value_counts(); c2 = t.groupby('seq').tot.sum()
 VAR = [[[idx[a] for a in s.split('|')], int(n), int(chg.get(s, 0)), int(up.get(s, 0)), round(float(c2[s] / 1000), 1)] for s, n in vc.head(60).items()]
+# each trip's booking-stage variant, as an index into VAR (-1 outside the top 60), in TripID order: the Compliance view counts variants per unit and employee from it
+vidx = {s: k for k, s in enumerate(vc.head(60).index)}
+TV = [int(vidx.get(seq.get(tid), -1)) for tid in sorted(t.index)]
 e = full; seq = e.groupby('TripID').EventName.apply(lambda x: '|'.join(x)); fvc = seq.value_counts(); t['seq'] = seq   # back to the full log
 dom = fvc.index[0]; dt = t[t.seq == dom].index; dco = e[e.TripID.isin(dt)].groupby('EventName').Event_CO2e.sum()
 DOM = [[a, round(float(dco.get(a, 0) / 1000), 1)] for a in dom.split('|')]
@@ -50,7 +53,7 @@ def bookfirst(s):
     return 'Book Mode of Transportation' in ev and 'Submit Travel Request' in ev and ev.index('Book Mode of Transportation') < ev.index('Submit Travel Request')
 BOOKFIRST = float(seq.map(bookfirst).mean()); print('booked before request', BOOKFIRST)
 TOP2 = float(fvc.head(2).sum() / len(t))
-out = dict(BOOKFIRST=BOOKFIRST, TOP2=TOP2, ACT=ACT, EDGES=EDGES, VAR=VAR, NVAR=int(len(vc)), DOM=DOM, DOMN=int(fvc.iloc[0]), CONF={int(k): int(v) for k, v in t.groupby('cell').conf.sum().items()},
+out = dict(TV=TV, BOOKFIRST=BOOKFIRST, TOP2=TOP2, ACT=ACT, EDGES=EDGES, VAR=VAR, NVAR=int(len(vc)), DOM=DOM, DOMN=int(fvc.iloc[0]), CONF={int(k): int(v) for k, v in t.groupby('cell').conf.sum().items()},
     HELD=round(float(held.Event_CO2e.sum() / tot_kg * 100), 1), HELDT=int(held.TripID.nunique()), NODEP=int(t.dep.isna().sum()), EVT=round(float(tot_kg / 1000)),
     MEDB=[round(float(t[t.OutOfPolicy == 'Yes'].bl.median()), 2), round(float(t[t.OutOfPolicy == 'No'].bl.median()), 2)])
 json.dump(out, open(os.path.join(OUT, 'pe.json'), 'w'), separators=(',', ':'))

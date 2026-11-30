@@ -12,13 +12,13 @@ One app, two packages. **Data Exploration** shows the data as booked, where the 
 
 | Package | Dashboard | What it shows |
 |---|---|---|
-| Data Exploration | Emissions Overview | The original first dashboard, region with the destination map, business unit and purpose, transport mode. |
-| | Process Explorer | Process and variant explorers, compliance with the lead-time rule (96.4% of breaches approved anyway), lead time by days booked ahead and by unit. |
+| Data Exploration | Emissions Overview | Emissions overview, region with the destination map, business unit and purpose, transport mode. |
+| | Policy & Adherence Explorer | **Policy Recommendations:** where each of the four policy areas stands as booked (seat class split, internal-trip blocks, rail-corridor dot plot, long-haul slope chart, by business unit). **Process Adherence:** the lead-time rule, the only policy in force (share of trips breaking it, breaches approved anyway, by business unit) and how often the booking process is broken. |
 | | Policy Simulator | The four policies to enact, the target (default 40%), the adherence improvement (default 96%, learned along an S-shaped curve from January to November 2025) and the Enter button. It only applies settings; results are reported in the Tower. |
 | | Data Trust | Totals reconcile across tables; long haul recounts from coordinates. |
-| Carbon Control Tower | Executive Summary | This month and year to date against budget, process compliance. |
-| | Process Adherence | Alert inbox (new alerts in the live window, 16 Oct – 30 Nov 2025) and company → unit → employee adherence to the enacted rules. |
-| | Policy Impact | The four policy KPIs, 2024 as booked vs 2025, with one tab per policy (by month, by unit, routes where it still happens), then all four together: carbon saved, the adherence needed to reach the target, impact by unit and month, adherence by rule. |
+| Carbon Control Tower | Executive Summary | This month and year to date against budget and process compliance; a second tab, **Policy impact**, has the four policy KPIs (2024 as booked vs 2025), all four together, the waterfall and monthly emissions. |
+| | Compliance | For the current month (any month selectable) at company, business unit or employee grain: adherence to each of the four policies, a Variant Explorer for that scope, and compliance by month. |
+| | Alert Inbox | Every process alert, newest first, at company, business unit or employee grain, with alert volume by month; open an alert to approve, ask for a rebook or decline. |
 | | How This Is Simulated | The method below, with the scenario and its results. |
 
 ### How the Control Tower data is simulated
@@ -33,7 +33,7 @@ src/app.html               App template: UI, charts, policy engine
 src/process-explorer.js    Process explorer component
 src/world-map.json         Pre-projected country paths for the map
 data/derived/data.json     Filterable data cube (region × BU × purpose × long-haul × booking month) plus the facts Data Trust quotes
-data/derived/pe.json       Process graph, variants and event-level CO2e from the event log
+data/derived/pe.json       Process graph, variants, each trip's booking-stage variant (TV) and event-level CO2e from the event log
 data/derived/ops.json      One row per trip: employee, the five booking rules it breaks, avoidable tCO2e
 data/raw/                  Source CSVs (not committed; see below)
 pipeline/                  Python and Node scripts that rebuild everything above
