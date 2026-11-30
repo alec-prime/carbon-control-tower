@@ -306,14 +306,12 @@ svg text{font-family:Inter,system-ui,sans-serif}
 .splash .skip{position:absolute;bottom:28px;left:0;right:0;text-align:center;font-size:12px;color:#5E5E5E;letter-spacing:.06em}
 /* chat: a right-hand panel in the Control Tower that asks Claude about the Tower's data */
 .chatbtn{display:none}.tower .chatbtn{display:inline-flex}
-.chatbtn.on{background:var(--blue);border-color:var(--blue);color:#fff}
-.chat{position:fixed;top:48px;right:0;bottom:0;width:400px;max-width:100vw;background:#fff;border-left:1px solid var(--border);box-shadow:-8px 0 24px rgba(15,31,66,.08);z-index:80;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .18s ease;visibility:hidden}
+.vh .chatbtn{margin-left:auto}
+.chatbtn .ico-x{display:none}
+.chatbtn.on .ico-chat,.chatbtn.on .lbl{display:none}.chatbtn.on .ico-x{display:block}
+.chatbtn.on{padding:6px 8px}
+.chat{position:fixed;top:94px;right:0;bottom:0;width:400px;max-width:100vw;background:#fff;border-left:1px solid var(--border);box-shadow:-8px 0 24px rgba(15,31,66,.08);z-index:80;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .18s ease;visibility:hidden}
 .chat.open{transform:none;visibility:visible}
-.app.chatopen .main{margin-right:400px}
-.chat .hd{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border-2)}
-.chat .hd b{flex:1;font-size:14px}
-.chat .hd button{border:0;background:none;font-size:16px;color:var(--ink-2);cursor:pointer;width:32px;height:32px;border-radius:6px}
-.chat .hd button:hover{background:#F4F5FA}
 .chat .log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
 .chat .msg{max-width:92%;padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .chat .msg.u{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:3px}
@@ -337,7 +335,6 @@ svg text{font-family:Inter,system-ui,sans-serif}
     <div class="sp"></div>
     <span id="badgeSlot"></span>
     <span class="stamp" id="scopeStamp"></span>
-    <button class="pill chatbtn" id="chatBtn" type="button" aria-controls="chat" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button>
   </header>
   <nav class="nav">
     <div class="brand"><svg viewBox="0 0 32 32" width="28" height="28" id="homeLogo" style="cursor:pointer" role="link" aria-label="Back to Data Exploration"><rect x="2" y="2" width="28" height="28" rx="8" fill="#8DFB6B"/><path d="M16 8c-3 4-6 7-6 11a6 6 0 0 0 12 0c0-4-3-7-6-11z" fill="#0F1F42"/></svg><div><b>Carbon Control Tower</b><span>Business travel · Net Zero 2030</span></div></div>
@@ -345,11 +342,11 @@ svg text{font-family:Inter,system-ui,sans-serif}
     <div id="navLinks"></div>
   </nav>
   <main class="main" id="main">
-    <div class="vh"><h1 id="vtitle"></h1><div class="tabs" id="vtabs"></div></div>
+    <div class="vh"><h1 id="vtitle"></h1><div class="tabs" id="vtabs"></div><button class="pill chatbtn" id="chatBtn" type="button" aria-controls="chat" aria-expanded="false" aria-label="Open chat"><svg class="ico-chat" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="lbl">Chat</span><svg class="ico-x" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div id="view"></div>
   </main>
 </div>
-<aside class="chat" id="chat" aria-label="Ask the Control Tower"><div class="hd"><b>Ask the Control Tower</b><button type="button" id="chNew" title="New conversation" aria-label="New conversation">↺</button><button type="button" id="chX" aria-label="Close chat">✕</button></div><div class="log" id="chLog" aria-live="polite"></div><form id="chForm"><div class="chbox"><textarea id="chIn" rows="2" placeholder="Ask about emissions, compliance, or alerts" aria-label="Ask the Control Tower a question"></textarea><button type="submit" id="chSend" aria-label="Send"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></form></aside>
+<aside class="chat" id="chat" aria-label="Ask the Control Tower"><div class="log" id="chLog" aria-live="polite"></div><form id="chForm"><div class="chbox"><textarea id="chIn" rows="2" placeholder="Ask about emissions, compliance, or alerts" aria-label="Ask the Control Tower a question"></textarea><button type="submit" id="chSend" aria-label="Send"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></form></aside>
 <div class="tip" id="tip"></div>
 <div class="modal" id="modal"><div class="box"><div style="display:flex;align-items:center;margin-bottom:10px"><b id="mTitle" style="flex:1;font-size:14px"></b><span style="cursor:pointer;color:var(--ink-3)" id="mClose">✕</span></div><div class="note" id="mNote"></div><pre id="mBody"></pre><div style="display:flex;gap:8px;justify-content:flex-end"><button class="pill" id="mCopy">Copy text</button><button class="pill primary" id="mDone">Done</button></div></div></div>
 
@@ -581,7 +578,7 @@ function render(){registry.length=0;hideTip();const view=$('#view');view.innerHT
   if(TOWER){const b=document.createElement('div');b.style.padding='0 24px 24px';b.innerHTML=simBar();view.appendChild(b)}
   bindFilters();bindGo(view)}
 addEventListener('hashchange',route);
-$('#chatBtn').onclick=()=>chToggle();$('#chX').onclick=()=>chToggle(false);$('#chNew').onclick=()=>{if(CHAT.busy&&CHAT.ctl)CHAT.ctl.abort();CHAT.msgs=[];CHAT.busy=false;chRender()};
+$('#chatBtn').onclick=()=>chToggle();
 $('#chForm').onsubmit=e=>{e.preventDefault();const t=$('#chIn');const q=t.value;t.value='';chAsk(q)};
 $('#chIn').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chForm').requestSubmit()}};
 function page(html){const d=document.createElement('div');d.className='page';d.innerHTML=html;return d}
@@ -1279,7 +1276,7 @@ async function chAsk(q){q=(q||'').trim();if(!q||CHAT.busy)return;
   try{const r=await CHAT.sample(hist,{tools,cache:false,signal:CHAT.ctl.signal,onText:({text})=>{out.content=text;chRender()}});out.content=r.text||out.content||'No answer came back.'}
   catch(e){out.err=1;out.content=e&&e.code==='rate_limited'?'Too many questions at once. Wait a moment and ask again.':e&&e.code==='not_granted'?'Claude is not available for this page.':'Something went wrong: '+((e&&e.message)||'no answer')}
   if(!out.tools.length)delete out.tools;CHAT.busy=false;chRender()}
-function chToggle(o){CHAT.open=o==null?!CHAT.open:o;$('#chat').classList.toggle('open',CHAT.open);document.querySelector('.app').classList.toggle('chatopen',CHAT.open);$('#chatBtn').classList.toggle('on',CHAT.open);$('#chatBtn').setAttribute('aria-expanded',CHAT.open);if(CHAT.open){chRender();setTimeout(()=>$('#chIn').focus(),50)}registry.forEach(x=>x.r&&x.r())}
+function chToggle(o){CHAT.open=o==null?!CHAT.open:o;$('#chat').classList.toggle('open',CHAT.open);$('#chatBtn').classList.toggle('on',CHAT.open);$('#chatBtn').setAttribute('aria-expanded',CHAT.open);$('#chatBtn').setAttribute('aria-label',CHAT.open?'Close chat':'Open chat');if(CHAT.open){chRender();setTimeout(()=>$('#chIn').focus(),50)}}
 
 /* ============================== SPLASH: from Data Exploration into the Control Tower ============================== */
 function playSplash(onReady){
