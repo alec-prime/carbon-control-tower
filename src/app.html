@@ -308,8 +308,8 @@ svg text{font-family:Inter,system-ui,sans-serif}
 .chatbtn{display:none}.tower .chatbtn{display:inline-flex}
 .vh .chatbtn{margin-left:auto;background:var(--blue);border-color:var(--blue);color:#fff}
 .vh .chatbtn:hover{background:#2238d6}
-.chat .chx{position:absolute;top:8px;right:24px;width:30px;height:30px;border-radius:6px;border:1px solid var(--blue);background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:1}
-.chat .chx:hover{background:#2238d6}
+.chat .chx{position:absolute;top:8px;right:24px;width:30px;height:30px;border-radius:6px;border:0;background:none;color:var(--ink-2);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:1}
+.chat .chx:hover{background:#F4F5FA;color:var(--ink)}
 .chat .log{padding-top:56px!important}
 .chatbtn .ico-x{display:none}
 .chatbtn.on .ico-chat,.chatbtn.on .lbl{display:none}.chatbtn.on .ico-x{display:block}
@@ -325,11 +325,11 @@ svg text{font-family:Inter,system-ui,sans-serif}
 .chat .intro{font-size:12.5px;color:var(--ink-2);line-height:1.5}
 .chat form{flex:0 0 33.333%;display:flex;align-items:center;padding:0 16px}
 .chat .chbox{flex:1;position:relative;display:flex}
-.chat #chSend{position:absolute;right:9px;top:7px;width:30px;height:30px;border:0;border-radius:15px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.chat #chSend{position:absolute;right:9px;top:9px;width:30px;height:30px;border:0;border-radius:15px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .chat #chSend:hover{background:#2238d6}
 .chat #chSend:disabled{background:#B4B8C8;cursor:default}
-.chat textarea{padding-right:48px!important;line-height:20px;flex:1;resize:none;border:1px solid var(--border);border-radius:10px;padding:12px 14px;font:inherit;font-size:14px;min-height:64px;max-height:180px;box-shadow:0 2px 8px rgba(15,31,66,.06)}
-.chat textarea:focus{outline:2px solid var(--blue-soft);border-color:var(--blue)}
+.chat #chIn{flex:1;height:48px;border:1px solid var(--border);border-radius:24px;padding:0 52px 0 18px;font:inherit;font-size:14px;box-shadow:0 2px 8px rgba(15,31,66,.06);min-width:0}
+.chat #chIn:focus{outline:2px solid var(--blue-soft);border-color:var(--blue)}
 </style>
 </head>
 <body>
@@ -350,7 +350,7 @@ svg text{font-family:Inter,system-ui,sans-serif}
     <div id="view"></div>
   </main>
 </div>
-<aside class="chat" id="chat" aria-label="Ask the Control Tower"><button type="button" class="chx" id="chX" aria-label="Close chat"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="log" id="chLog" aria-live="polite"></div><form id="chForm"><div class="chbox"><textarea id="chIn" rows="2" placeholder="Ask about emissions, compliance, or alerts" aria-label="Ask the Control Tower a question"></textarea><button type="submit" id="chSend" aria-label="Send"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></form></aside>
+<aside class="chat" id="chat" aria-label="Ask the Control Tower"><button type="button" class="chx" id="chX" aria-label="Close chat"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="log" id="chLog" aria-live="polite"></div><form id="chForm"><div class="chbox"><input id="chIn" type="text" autocomplete="off" placeholder="Ask about emissions, compliance, or alerts" aria-label="Ask the Control Tower a question"><button type="submit" id="chSend" aria-label="Send"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></form></aside>
 <div class="tip" id="tip"></div>
 <div class="modal" id="modal"><div class="box"><div style="display:flex;align-items:center;margin-bottom:10px"><b id="mTitle" style="flex:1;font-size:14px"></b><span style="cursor:pointer;color:var(--ink-3)" id="mClose">✕</span></div><div class="note" id="mNote"></div><pre id="mBody"></pre><div style="display:flex;gap:8px;justify-content:flex-end"><button class="pill" id="mCopy">Copy text</button><button class="pill primary" id="mDone">Done</button></div></div></div>
 
@@ -584,7 +584,7 @@ function render(){registry.length=0;hideTip();const view=$('#view');view.innerHT
 addEventListener('hashchange',route);
 $('#chatBtn').onclick=()=>chToggle();$('#chX').onclick=()=>{chToggle(false);$('#chatBtn').focus()};
 $('#chForm').onsubmit=e=>{e.preventDefault();const t=$('#chIn');const q=t.value;t.value='';chAsk(q)};
-$('#chIn').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chForm').requestSubmit()}};
+
 function page(html){const d=document.createElement('div');d.className='page';d.innerHTML=html;return d}
 function bindGo(root){root.querySelectorAll('[data-go]').forEach(a=>{if(a._go)return;a._go=1;a.addEventListener('click',e=>{e.preventDefault();const [v,t,r]=a.dataset.go.split(':');go(v,t===undefined||t===''?null:+t,()=>{if(v==='adherence'&&r!==undefined){state.en.rules=r===''?0:1<<+r;state.en.tier=-1;state.en.status='all';state.en.win='all';resetPaging()}})})})}
 const goLink=(txt,to)=>`<a class="lnk" href="#" data-go="${to}">${txt} →</a>`;
