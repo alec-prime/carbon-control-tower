@@ -310,20 +310,26 @@ svg text{font-family:Inter,system-ui,sans-serif}
 .vh .chatbtn:hover{background:#2238d6}
 .chat .chx{position:absolute;top:8px;right:24px;width:30px;height:30px;border-radius:6px;border:0;background:none;color:var(--ink-2);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:1}
 .chat .chx:hover{background:#F4F5FA;color:var(--ink)}
-.chat .log{padding-top:56px!important}
 .chatbtn .ico-x{display:none}
 .chatbtn.on .ico-chat,.chatbtn.on .lbl{display:none}.chatbtn.on .ico-x{display:block}
 .chatbtn.on{padding:6px 8px}
 .chat{position:fixed;top:48px;right:0;bottom:0;width:400px;max-width:100vw;background:#fff;border-left:1px solid var(--border);box-shadow:-8px 0 24px rgba(15,31,66,.08);z-index:80;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .18s ease;visibility:hidden}
 .chat.open{transform:none;visibility:visible}
-.chat .log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.chat .log{position:absolute;top:0;left:0;right:0;bottom:80px;overflow-y:auto;padding:56px 14px 14px;display:flex;flex-direction:column;gap:10px;opacity:0;transition:opacity .3s ease .15s}
+.chat.started .log{opacity:1}
 .chat .msg{max-width:92%;padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .chat .msg.u{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:3px}
 .chat .msg.a{align-self:flex-start;background:#F4F5FA;color:var(--ink);border-bottom-left-radius:3px}
 .chat .msg.a.err{background:#FFF1EC;color:#8A1F07}
 .chat .msg .tl{display:block;font-size:11px;color:var(--ink-3);margin-top:6px}
 .chat .intro{font-size:12.5px;color:var(--ink-2);line-height:1.5}
-.chat form{flex:0 0 33.333%;display:flex;align-items:center;padding:0 16px}
+/* before the first question the input sits at the top of the panel's lower third under the brand; after it, at the bottom */
+.chat form{position:absolute;left:0;right:0;top:66.667%;display:flex;align-items:center;padding:0 16px;transition:top .4s cubic-bezier(.2,.8,.2,1)}
+.chat.started form{top:calc(100% - 72px)}
+.chat .chbrand{position:absolute;left:0;right:0;bottom:calc(33.333% + 22px);display:flex;flex-direction:column;align-items:center;gap:12px;transition:opacity .25s ease;pointer-events:none}
+.chat .chbrand b{font-size:20px;letter-spacing:-.01em}
+.chat.started .chbrand{opacity:0}
+@media (prefers-reduced-motion:reduce){.chat form,.chat .chbrand,.chat .log{transition:none}}
 .chat .chbox{flex:1;position:relative;display:flex}
 .chat #chSend{position:absolute;right:9px;top:9px;width:30px;height:30px;border:0;border-radius:15px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .chat #chSend:hover{background:#2238d6}
@@ -350,7 +356,7 @@ svg text{font-family:Inter,system-ui,sans-serif}
     <div id="view"></div>
   </main>
 </div>
-<aside class="chat" id="chat" aria-label="Ask the Control Tower"><button type="button" class="chx" id="chX" aria-label="Close chat"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="log" id="chLog" aria-live="polite"></div><form id="chForm"><div class="chbox"><input id="chIn" type="text" autocomplete="off" placeholder="Ask about emissions, compliance, or alerts" aria-label="Ask the Control Tower a question"><button type="submit" id="chSend" aria-label="Send"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></form></aside>
+<aside class="chat" id="chat" aria-label="Ask the Control Tower"><button type="button" class="chx" id="chX" aria-label="Close chat"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="chbrand" aria-hidden="true"><svg viewBox="0 0 32 32" width="44" height="44"><rect x="2" y="2" width="28" height="28" rx="8" fill="#8DFB6B"/><path d="M16 8c-3 4-6 7-6 11a6 6 0 0 0 12 0c0-4-3-7-6-11z" fill="#0F1F42"/></svg><b>Carbon Control Tower</b></div><div class="log" id="chLog" aria-live="polite"></div><form id="chForm"><div class="chbox"><input id="chIn" type="text" autocomplete="off" placeholder="Ask about emissions, compliance, or alerts" aria-label="Ask the Control Tower a question"><button type="submit" id="chSend" aria-label="Send"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></form></aside>
 <div class="tip" id="tip"></div>
 <div class="modal" id="modal"><div class="box"><div style="display:flex;align-items:center;margin-bottom:10px"><b id="mTitle" style="flex:1;font-size:14px"></b><span style="cursor:pointer;color:var(--ink-3)" id="mClose">✕</span></div><div class="note" id="mNote"></div><pre id="mBody"></pre><div style="display:flex;gap:8px;justify-content:flex-end"><button class="pill" id="mCopy">Copy text</button><button class="pill primary" id="mDone">Done</button></div></div></div>
 
@@ -1266,7 +1272,7 @@ const CHTOOLS=[
 ];
 function chSystem(){return `You are the assistant inside the Travel Carbon Control Tower, a Celonis-style dashboard that tracks a company's business-travel carbon against its Net Zero 2030 target. Today is ${TODAY()}. The data covers bookings from January to November 2025, with the enacted travel policies (${polNames().join(', ')||'none'}) live since 1 January 2025 and a ${SIMSET.target}% reduction target; 2024 is the comparison year. Alerts from 16 Oct to 30 Nov 2025 are still open for a manager's decision.
 Answer questions about this data by calling the tools; never invent figures. Be brief and direct: lead with the answer, give the key numbers with units (tCO2e, %, trips) and the period they cover, then at most a few short lines of supporting detail. Use plain text with short "- " lists where helpful, no tables or markdown headings. If a question is outside what the tools return, say so plainly.`}
-function chRender(){const log=$('#chLog');if(!log)return;log.innerHTML='';
+function chRender(){const log=$('#chLog');if(!log)return;log.innerHTML='';$('#chat').classList.toggle('started',CHAT.msgs.length>0);
   CHAT.msgs.forEach(m=>{const d=document.createElement('div');d.className='msg '+(m.role==='user'?'u':'a')+(m.err?' err':'');d.textContent=m.content||(m.role==='assistant'?'Thinking…':'');if(m.tools){const t=document.createElement('span');t.className='tl';t.textContent='Looked up: '+m.tools.join(', ');d.appendChild(t)}log.appendChild(d)});
   log.scrollTop=log.scrollHeight;$('#chIn').readOnly=CHAT.busy;$('#chSend').disabled=CHAT.busy}
 async function chAsk(q){q=(q||'').trim();if(!q||CHAT.busy)return;
