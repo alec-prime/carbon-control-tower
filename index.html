@@ -897,17 +897,18 @@ function processExplorer(box,D){D=D||{ACT:PEX.ACT,EDGES:PEX.EDGES,N:87053};
   const byI=i=>i===-1?S:i===-2?E:A[i];
   const ED=D.EDGES.map(e=>({f:e[0],t:e[1],n:e[2],h:e[3]}));
   const maxCo2=Math.max(...A.map(a=>a.co2));
+  const NMAIN=Math.max(1,A.filter(a=>a.main).length);   // opens on the most frequent path; raise Activities to bring in rarer steps
   box.innerHTML=`<div class="tl"><div class="tb" title="Activities shown"><svg width="14" height="10"><path d="M1 5h12M4 1v8M10 1v8" stroke="#0F1F42" fill="none"/></svg><b id="nAct"></b></div>
     <div class="tb"><select id="kpiSel"><option value="freq">Case frequency</option><option value="co2">Event tCO2e</option><option value="time">Median time between steps</option></select></div>
     <div class="tb" id="playBtn" title="Animate case flow">▶</div></div>
-    <div class="tr"><div class="vslide"><div class="lab">Activities</div><input type="range" id="actS" min="${Math.min(10,A.length)}" max="${A.length}" value="${Math.min(12,A.length)}"><div class="num" id="actN"></div></div>
+    <div class="tr"><div class="vslide"><div class="lab">Activities</div><input type="range" id="actS" min="${NMAIN}" max="${A.length}" value="${NMAIN}"><div class="num" id="actN"></div></div>
     <div class="vslide"><div class="lab">Connections</div><input type="range" id="conS" min="5" max="100" value="40"><div class="num" id="conN"></div></div></div>
     <div class="br"><div class="tb" id="legBtn">☰ Legend</div><div class="tb"><span id="fitB" title="Fit">⤢</span><span id="zo">−</span><span id="zl" style="min-width:34px;text-align:center">100%</span><span id="zi">+</span></div></div>
     <div class="legend" id="leg"><b>Process Explorer</b><br><span class="sw" style="border-top:4px solid var(--teal)"></span>Directly-follows connection, width ∝ cases<br><span class="sw" style="border-top:2px dashed var(--teal)"></span>Start / end<br><span class="sw" style="border-top:2px solid #C9CCD8"></span>Rework or backward step<br><span class="sw" style="border:0;width:10px;height:10px;border-radius:5px;background:#F26A4B;display:inline-block;vertical-align:middle"></span> Control Tower alert step<br><span id="co2leg" style="display:none"><span class="sw" style="display:inline-block;height:10px;background:linear-gradient(90deg,#FFF1EC,#F26A4B,#8A1F07)"></span>Event tCO2e (heat)</span><br>Source: ACTIVITIES, ${fmt(PEX.ACT.reduce((a,b)=>a+b[1],0))} events, all trips.</div>
     <div class="detail" id="det"><span class="x" id="detx">✕</span><div id="detb"></div></div>
     <svg class="canvas" id="pesvg"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1E9C9C"/></marker><marker id="arrg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#B5B9C8"/></marker></defs><g id="peg"></g></svg>`;
   const svg=$('#pesvg'),g=$('#peg');
-  const st={nAct:Math.min(12,A.length),con:40,kpi:'freq',k:.6,tx:0,ty:0,play:false,sel:null};
+  const st={nAct:NMAIN,con:40,kpi:'freq',k:.6,tx:0,ty:0,play:false,sel:null};
   const NW=200,NH=40,GAP=84,LW=170;
   // static layout: main rows, then place others near their dominant main neighbours
   const row={};row[-1]=0;const MS=MAINSEQ.filter(n=>A.some(a=>a.name===n));MS.forEach((n,k)=>{row[A.find(a=>a.name===n).i]=k+1});row[-2]=MS.length+1;   // main path steps present in the log (it stops at departure)
@@ -931,11 +932,11 @@ function processExplorer(box,D){D=D||{ACT:PEX.ACT,EDGES:PEX.EDGES,N:87053};
     // main activities always visible
     A.filter(a=>a.main).forEach(a=>vis.add(a.i));
     const pos=layout(vis);
-    const shown=ED.filter(e=>vis.has(e.f)&&vis.has(e.t)).sort((a,b)=>b.n-a.n);const isM=i=>i<0||byI(i).main||/Alert/.test(byI(i).name);const cut=shown.slice(0,Math.max(12,Math.ceil(shown.length*st.con/100)));const keep=shown.filter(e=>cut.includes(e)||(isM(e.f)&&isM(e.t)));   // connections along the main path always show
+    const shown=ED.filter(e=>vis.has(e.f)&&vis.has(e.t)).sort((a,b)=>b.n-a.n);const isM=i=>i<0||byI(i).main;const cut=shown.slice(0,Math.max(12,Math.ceil(shown.length*st.con/100)));const keep=shown.filter(e=>cut.includes(e)||(isM(e.f)&&isM(e.t)));   // connections along the main path always show
     const maxE=Math.max(...keep.map(e=>e.n));const placed=[];const mys=[...vis].filter(i=>byI(i).main&&pos[i]).map(i=>pos[i].y).sort((x,y)=>x-y);let mStep=1e9;for(let k=1;k<mys.length;k++)if(mys[k]-mys[k-1]>1)mStep=Math.min(mStep,mys[k]-mys[k-1]);const eg=el('g',{},g),lg=el('g',{},g),ng=el('g',{},g);const paths=[];
     keep.forEach(e=>{const P=pos[e.f],Q=pos[e.t];if(!P||!Q)return;let d;const back=Q.y<=P.y;const pcx=P.x+P.w/2,qcx=Q.x+Q.w/2;
       if(back){const ox=Math.max(P.x+P.w,Q.x+Q.w)+24+(e.n%7)*4;d=`M${P.x+P.w},${P.y+NH/2}C${ox},${P.y+NH/2} ${ox},${Q.y+NH/2} ${Q.x+Q.w+2},${Q.y+NH/2}`}
-      else if(Math.abs(pcx-qcx)<2&&Q.y-P.y>mStep*1.5&&!(e.f<0||e.t<0)){const ox=Math.min(P.x,Q.x)-26-(e.n%5)*3;d=`M${P.x},${P.y+NH/2}C${ox},${P.y+NH/2} ${ox},${Q.y+NH/2} ${Q.x-2},${Q.y+NH/2}`}   /* forward step that skips main activities: route it around their left side */
+      else if(Math.abs(pcx-qcx)<2&&Q.y-P.y>mStep*1.5){const ox=Math.min(P.x,Q.x)-26-(e.n%5)*3;d=`M${P.x},${P.y+NH/2}C${ox},${P.y+NH/2} ${ox},${Q.y+NH/2} ${Q.x-2},${Q.y+NH/2}`}   /* forward step that skips main activities: route it around their left side */
       else if(Math.abs(pcx-qcx)<2){d=`M${pcx},${P.y+NH}L${qcx},${Q.y-2}`}
       else{const my=(P.y+NH+Q.y)/2;d=`M${pcx},${P.y+NH}C${pcx},${my} ${qcx},${my} ${qcx},${Q.y-2}`}
       const w=1+9*Math.sqrt(e.n/maxE);const se=e.f<0||e.t<0;
