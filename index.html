@@ -109,6 +109,10 @@ button,select,input{font-family:inherit;font-size:12px;color:var(--ink)}
 .scroll{overflow:auto}
 .note{font-size:11px;color:var(--ink-3);line-height:1.5}
 .foot2{font-size:11px;color:var(--ink-2);line-height:1.5}
+.keyrow{display:flex;gap:8px;align-items:center;margin-top:12px}
+.keyrow input{flex:1;max-width:420px;height:32px;border:1px solid var(--border);border-radius:6px;padding:0 10px;font:inherit;font-size:13px}
+.keyrow input:focus{outline:none;border-color:var(--blue)}
+.keyst{margin-top:8px;font-size:12px;color:var(--ink-2)}.keyst.ok{color:#1A7F37}.keyst.bad{color:#C2410C}
 .tip{position:fixed;pointer-events:none;background:#0F1F42;color:#fff;padding:6px 9px;border-radius:6px;font-size:11.5px;z-index:99;opacity:0;transition:opacity .08s;max-width:280px;line-height:1.4}
 .flag{display:inline-block;font-size:10px;font-weight:600;color:#8A5A00;background:#FFF4D6;border:1px solid #F1D48A;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:1px}
 .ok{color:#0E7A4C;font-weight:600}.warn{color:#8A5A00;font-weight:600}
@@ -1365,14 +1369,42 @@ function chRender(){const log=$('#chLog');if(!log)return;log.innerHTML='';$('#ch
 async function chAsk(q){q=(q||'').trim();if(!q||CHAT.busy)return;
   if(CHAT.sample===undefined)CHAT.sample=window.claude&&claude.use?await claude.use('sample'):null;
   CHAT.msgs.push({role:'user',content:q});
-  if(!CHAT.sample){CHAT.msgs.push({role:'assistant',content:'The chat needs Claude, which is only available when this app is opened in Claude.',err:1});chRender();return}
+  if(!APIKEY.v&&!CHAT.sample){CHAT.msgs.push({role:'assistant',content:'The chat needs Claude. Add an Anthropic API key at the bottom of the Data Trust page, or open this app in Claude.',err:1});chRender();return}
   const out={role:'assistant',content:'',tools:[]};CHAT.msgs.push(out);CHAT.busy=true;chRender();
   const hist=CHAT.msgs.filter(m=>m!==out&&!m.err).map(m=>({role:m.role,content:m.content}));hist[0]={role:'user',content:chSystem()+'\n\nQuestion: '+hist[0].content};
   CHAT.ctl=new AbortController();
   const tools=CHTOOLS.map(t=>({...t,execute:inp=>{const nm=t.name.replace(/_/g,' ');if(!out.tools.includes(nm)){out.tools.push(nm);chRender()}return t.execute(inp||{})}}));
+  if(APIKEY.v){try{out.content=await chApi(CHAT.msgs.filter(m=>m!==out&&!m.err),out,CHAT.ctl.signal)}
+    catch(e){out.err=1;out.content=e&&e.name==='AbortError'?'Stopped.':e&&e.api?e.message:'Could not reach api.anthropic.com: '+((e&&e.message)||'no answer')}
+    if(!out.tools.length)delete out.tools;CHAT.busy=false;chRender();return}
   try{const r=await CHAT.sample(hist,{tools,cache:false,signal:CHAT.ctl.signal,onText:({text})=>{out.content=text;chRender()}});out.content=r.text||out.content||'No answer came back.'}
   catch(e){out.err=1;out.content=e&&e.code==='rate_limited'?'Too many questions at once. Wait a moment and ask again.':e&&e.code==='not_granted'?'Claude is not available for this page.':'Something went wrong: '+((e&&e.message)||'no answer')}
   if(!out.tools.length)delete out.tools;CHAT.busy=false;chRender()}
+/* Anthropic API key for running the chat outside Claude. Held in this variable only: never written to storage, so a refresh clears it. */
+const APIKEY={v:'',st:'',ok:0};const CH_MODEL='claude-sonnet-5-5';
+function keyCard(){return `<div class="card" id="keyCard"><div class="ct">Claude API key</div><div class="cs">Runs the Control Tower chat outside Claude. The key stays in this tab's memory and is cleared when the page is refreshed or closed; questions go straight from your browser to api.anthropic.com.</div>
+  <form class="keyrow" id="keyForm" autocomplete="off"><input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="${APIKEY.v?'Key set · ends '+APIKEY.v.slice(-4):'sk-ant-…'}" aria-label="Anthropic API key"><button class="pill primary" type="submit">Use key</button><button class="pill" type="button" id="keyClr" ${APIKEY.v?'':'disabled'}>Remove</button></form>
+  <div class="keyst ${APIKEY.ok>0?'ok':APIKEY.ok<0?'bad':''}" id="keySt" role="status">${APIKEY.st||(window.claude&&claude.use?'Open in Claude: the chat already works without a key.':'No key set: the chat is off until one is added.')}</div></div>`}
+function keyPaint(){const c=$('#keyCard');if(c)c.outerHTML=keyCard(),bindKey()}
+function bindKey(){const f=$('#keyForm');if(!f)return;
+  f.onsubmit=async ev=>{ev.preventDefault();const k=$('#keyIn').value.trim();if(!k)return;const seq=APIKEY.seq=(APIKEY.seq||0)+1;APIKEY.v=k;APIKEY.ok=0;APIKEY.st='Checking the key…';keyPaint();
+    try{const r=await fetch('https://api.anthropic.com/v1/models?limit=1',{headers:chHdr()});if(r.ok){APIKEY.ok=1;APIKEY.st='Key works. The chat will use it until the page is refreshed.'}else{APIKEY.ok=-1;if(seq!==APIKEY.seq)return;if(r.status===401)APIKEY.v='';APIKEY.st=r.status===401?'Anthropic rejected this key, so it was not kept. Check it and try again.':'The key is set, but the check failed ('+r.status+').'}}
+    catch(e){APIKEY.ok=-1;APIKEY.st='The key is set, but api.anthropic.com could not be reached from this page.'}
+    if(seq===APIKEY.seq)keyPaint()};
+  $('#keyClr').onclick=()=>{APIKEY.seq=(APIKEY.seq||0)+1;APIKEY.v='';APIKEY.ok=0;APIKEY.st='Key removed.';keyPaint()}}
+const chHdr=()=>({'x-api-key':APIKEY.v,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'});
+async function chApi(hist,out,signal){const msgs=hist.map(m=>({role:m.role,content:m.content}));
+  const tools=CHTOOLS.map(t=>({name:t.name,description:t.description,input_schema:t.inputSchema}));
+  for(let round=0;round<8;round++){
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:chHdr(),signal,body:JSON.stringify({model:CH_MODEL,max_tokens:1024,system:chSystem(),tools,messages:msgs})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){const e=new Error(r.status===401?'Anthropic rejected the API key. Update it in Data Trust.':r.status===429?'Too many questions at once. Wait a moment and ask again.':(j.error&&j.error.message)||('API error '+r.status));e.api=1;throw e}
+    const txt=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');if(txt)out.content=txt;
+    const uses=(j.content||[]).filter(b=>b.type==='tool_use');if(j.stop_reason!=='tool_use'||!uses.length)return txt||out.content;
+    msgs.push({role:'assistant',content:j.content});
+    msgs.push({role:'user',content:uses.map(u=>{const t=CHTOOLS.find(x=>x.name===u.name);const nm=u.name.replace(/_/g,' ');if(!out.tools.includes(nm)){out.tools.push(nm);chRender()}
+      try{return {type:'tool_result',tool_use_id:u.id,content:JSON.stringify(t?t.execute(u.input||{}):{error:'Unknown tool'})}}catch(e){return {type:'tool_result',tool_use_id:u.id,is_error:true,content:String(e.message||e)}}})})}
+  return out.content||'The answer took too many lookups. Try a narrower question.'}
 function chToggle(o){CHAT.open=o==null?!CHAT.open:o;$('#chat').classList.toggle('open',CHAT.open);$('#chatBtn').classList.toggle('on',CHAT.open);$('#chatBtn').setAttribute('aria-expanded',CHAT.open);$('#chatBtn').setAttribute('aria-label',CHAT.open?'Close chat':'Open chat');if(CHAT.open){chRender();setTimeout(()=>$('#chIn').focus(),50)}}
 
 /* ============================== SPLASH: from Data Exploration into the Control Tower ============================== */
@@ -1510,7 +1542,7 @@ function vTrust(view){
     ['Median days, confirmation clock, breaches',ok(FX.medConfBreach.toFixed(2)),'about 0.02','Compliance'],
     ['Median days booked ahead, breaches (booking clock)',ok(PEX.MEDB[0].toFixed(2)),'from ACTIVITIES','Policy & Adherence Explorer']])}</div>
   <div class="card"><div class="ct">How the carbon figures in this app were built</div><div class="foot2" style="line-height:1.65">Nothing is modelled or calibrated here: every tCO2e figure is read from the data pool tables. Leg tCO2e is LEGS.Leg_CO2e (departure plus return, from the Climatiq pipeline); trip tCO2e is CASES.Total_CO2e, transport plus hotel, ${fmt(FX.totT)} t in all. Event tCO2e is ACTIVITIES.Event_CO2e: departure and return carbon on the travel events, hotel carbon on Book Lodging, the rest held at booking. Policy savings use the pipeline's own per-leg alternatives: Alt_Economy_Leg_CO2e, the same route in economy (${pct(FX.sameRoute,1,0)} of premium legs use the same-route factor, the rest a distance band), and Alt_Rail_Leg_CO2e, the average rail kg per km in the data. Cabin dollars are premium leg cost × (1 − 1 / ${FX.fareMult}), directional. DIM_MODE and DIM_CITY are checked against the legs, and the DIM_CITY great-circle distance stays within ${fmt(FX.airKmMaxDiff)} km of the distance column on every flight. Lead time is booked ahead on the booking clock, first Book Mode of Transportation to first departure, from ACTIVITIES; CASES.LeadTimeDays uses the confirmation clock.</div></div>`;
-  view.appendChild(page(html));
+  view.appendChild(page(html+keyCard()));bindKey();
 }
 
 route();
