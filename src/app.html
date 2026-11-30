@@ -323,10 +323,10 @@ svg text{font-family:Inter,system-ui,sans-serif}
 .chat .intro{font-size:12.5px;color:var(--ink-2);line-height:1.5}
 .chat form{flex:0 0 33.333%;display:flex;align-items:center;padding:0 16px}
 .chat .chbox{flex:1;position:relative;display:flex}
-.chat #chSend{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:18px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.chat #chSend{position:absolute;right:9px;top:7px;width:30px;height:30px;border:0;border-radius:15px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .chat #chSend:hover{background:#2238d6}
 .chat #chSend:disabled{background:#B4B8C8;cursor:default}
-.chat textarea{padding-right:56px!important;flex:1;resize:none;border:1px solid var(--border);border-radius:10px;padding:12px 14px;font:inherit;font-size:14px;min-height:64px;max-height:180px;box-shadow:0 2px 8px rgba(15,31,66,.06)}
+.chat textarea{padding-right:48px!important;line-height:20px;flex:1;resize:none;border:1px solid var(--border);border-radius:10px;padding:12px 14px;font:inherit;font-size:14px;min-height:64px;max-height:180px;box-shadow:0 2px 8px rgba(15,31,66,.06)}
 .chat textarea:focus{outline:2px solid var(--blue-soft);border-color:var(--blue)}
 </style>
 </head>
@@ -349,7 +349,7 @@ svg text{font-family:Inter,system-ui,sans-serif}
     <div id="view"></div>
   </main>
 </div>
-<aside class="chat" id="chat" aria-label="Ask the Control Tower"><div class="hd"><b>Ask the Control Tower</b><button type="button" id="chNew" title="New conversation" aria-label="New conversation">↺</button><button type="button" id="chX" aria-label="Close chat">✕</button></div><div class="log" id="chLog" aria-live="polite"></div><form id="chForm"><div class="chbox"><textarea id="chIn" rows="2" placeholder="Ask about emissions, compliance, or alerts" aria-label="Ask the Control Tower a question"></textarea><button type="submit" id="chSend" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></form></aside>
+<aside class="chat" id="chat" aria-label="Ask the Control Tower"><div class="hd"><b>Ask the Control Tower</b><button type="button" id="chNew" title="New conversation" aria-label="New conversation">↺</button><button type="button" id="chX" aria-label="Close chat">✕</button></div><div class="log" id="chLog" aria-live="polite"></div><form id="chForm"><div class="chbox"><textarea id="chIn" rows="2" placeholder="Ask about emissions, compliance, or alerts" aria-label="Ask the Control Tower a question"></textarea><button type="submit" id="chSend" aria-label="Send"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></form></aside>
 <div class="tip" id="tip"></div>
 <div class="modal" id="modal"><div class="box"><div style="display:flex;align-items:center;margin-bottom:10px"><b id="mTitle" style="flex:1;font-size:14px"></b><span style="cursor:pointer;color:var(--ink-3)" id="mClose">✕</span></div><div class="note" id="mNote"></div><pre id="mBody"></pre><div style="display:flex;gap:8px;justify-content:flex-end"><button class="pill" id="mCopy">Copy text</button><button class="pill primary" id="mDone">Done</button></div></div></div>
 
