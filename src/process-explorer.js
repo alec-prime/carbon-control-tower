@@ -1,5 +1,5 @@
 const PEX=__PEX__;
-const MAINSEQ=['Book Mode of Transportation','Book Lodging','Policy Alert Raised','Alert Reviewed by Manager','Submit Travel Request','Travel Request Approved','Receive Confirmation','Take Departure Flight','Take Return Flight','Submit Expense Request','Expense Request Approved','Expense Reimbursement'];
+const MAINSEQ=['Book Mode of Transportation','Book Lodging','Submit Travel Request','Travel Request Approved','Receive Confirmation','Take Departure Flight','Take Return Flight','Submit Expense Request','Expense Request Approved','Expense Reimbursement'];
 function processExplorer(box,D){D=D||{ACT:PEX.ACT,EDGES:PEX.EDGES,N:87053};
   const A=D.ACT.map((a,i)=>({i,name:a[0],ev:a[1],cs:a[2],co2:a[3],main:MAINSEQ.includes(a[0])}));
   const S={i:-1,name:'Start',ev:D.N,cs:D.N,co2:0,main:true,se:true},E={i:-2,name:'End',ev:D.N,cs:D.N,co2:0,main:true,se:true};
@@ -12,7 +12,7 @@ function processExplorer(box,D){D=D||{ACT:PEX.ACT,EDGES:PEX.EDGES,N:87053};
     <div class="tr"><div class="vslide"><div class="lab">Activities</div><input type="range" id="actS" min="${Math.min(10,A.length)}" max="${A.length}" value="${Math.min(12,A.length)}"><div class="num" id="actN"></div></div>
     <div class="vslide"><div class="lab">Connections</div><input type="range" id="conS" min="5" max="100" value="40"><div class="num" id="conN"></div></div></div>
     <div class="br"><div class="tb" id="legBtn">☰ Legend</div><div class="tb"><span id="fitB" title="Fit">⤢</span><span id="zo">−</span><span id="zl" style="min-width:34px;text-align:center">100%</span><span id="zi">+</span></div></div>
-    <div class="legend" id="leg"><b>Process Explorer</b><br><span class="sw" style="border-top:4px solid var(--teal)"></span>Directly-follows connection, width ∝ cases<br><span class="sw" style="border-top:2px dashed var(--teal)"></span>Start / end<br><span class="sw" style="border-top:2px solid #C9CCD8"></span>Rework or backward step<br><span id="co2leg" style="display:none"><span class="sw" style="display:inline-block;height:10px;background:linear-gradient(90deg,#FFF1EC,#F26A4B,#8A1F07)"></span>Event tCO2e (heat)</span><br>Source: ACTIVITIES, ${fmt(PEX.ACT.reduce((a,b)=>a+b[1],0))} events, all trips.</div>
+    <div class="legend" id="leg"><b>Process Explorer</b><br><span class="sw" style="border-top:4px solid var(--teal)"></span>Directly-follows connection, width ∝ cases<br><span class="sw" style="border-top:2px dashed var(--teal)"></span>Start / end<br><span class="sw" style="border-top:2px solid #C9CCD8"></span>Rework or backward step<br><span class="sw" style="border:0;width:10px;height:10px;border-radius:5px;background:#F26A4B;display:inline-block;vertical-align:middle"></span> Control Tower alert step<br><span id="co2leg" style="display:none"><span class="sw" style="display:inline-block;height:10px;background:linear-gradient(90deg,#FFF1EC,#F26A4B,#8A1F07)"></span>Event tCO2e (heat)</span><br>Source: ACTIVITIES, ${fmt(PEX.ACT.reduce((a,b)=>a+b[1],0))} events, all trips.</div>
     <div class="detail" id="det"><span class="x" id="detx">✕</span><div id="detb"></div></div>
     <svg class="canvas" id="pesvg"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1E9C9C"/></marker><marker id="arrg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#B5B9C8"/></marker></defs><g id="peg"></g></svg>`;
   const svg=$('#pesvg'),g=$('#peg');
@@ -40,7 +40,7 @@ function processExplorer(box,D){D=D||{ACT:PEX.ACT,EDGES:PEX.EDGES,N:87053};
     // main activities always visible
     A.filter(a=>a.main).forEach(a=>vis.add(a.i));
     const pos=layout(vis);
-    const shown=ED.filter(e=>vis.has(e.f)&&vis.has(e.t)).sort((a,b)=>b.n-a.n);const isM=i=>i<0||byI(i).main;const cut=shown.slice(0,Math.max(12,Math.ceil(shown.length*st.con/100)));const keep=shown.filter(e=>cut.includes(e)||(isM(e.f)&&isM(e.t)));   // connections along the main path always show
+    const shown=ED.filter(e=>vis.has(e.f)&&vis.has(e.t)).sort((a,b)=>b.n-a.n);const isM=i=>i<0||byI(i).main||/Alert/.test(byI(i).name);const cut=shown.slice(0,Math.max(12,Math.ceil(shown.length*st.con/100)));const keep=shown.filter(e=>cut.includes(e)||(isM(e.f)&&isM(e.t)));   // connections along the main path always show
     const maxE=Math.max(...keep.map(e=>e.n));const placed=[];const mys=[...vis].filter(i=>byI(i).main&&pos[i]).map(i=>pos[i].y).sort((x,y)=>x-y);let mStep=1e9;for(let k=1;k<mys.length;k++)if(mys[k]-mys[k-1]>1)mStep=Math.min(mStep,mys[k]-mys[k-1]);const eg=el('g',{},g),lg=el('g',{},g),ng=el('g',{},g);const paths=[];
     keep.forEach(e=>{const P=pos[e.f],Q=pos[e.t];if(!P||!Q)return;let d;const back=Q.y<=P.y;const pcx=P.x+P.w/2,qcx=Q.x+Q.w/2;
       if(back){const ox=Math.max(P.x+P.w,Q.x+Q.w)+24+(e.n%7)*4;d=`M${P.x+P.w},${P.y+NH/2}C${ox},${P.y+NH/2} ${ox},${Q.y+NH/2} ${Q.x+Q.w+2},${Q.y+NH/2}`}
@@ -55,7 +55,7 @@ function processExplorer(box,D){D=D||{ACT:PEX.ACT,EDGES:PEX.EDGES,N:87053};
         el(st.kpi==='time'?'circle':'rect',st.kpi==='time'?{cx:7,cy:8,r:3.5,fill:'none',stroke:'#4B5772','stroke-width':.8}:{x:3,y:4,width:8,height:8,rx:1,fill:'none',stroke:'#4B5772','stroke-width':.8},lgp);const tt=el('text',{x:14,y:11.5},lgp);tt.textContent=txt}});
     [...vis].forEach(i=>{const a=byI(i),P=pos[i];if(!P)return;const n=el('g',{class:'node'+(st.sel===i?' sel':''),transform:`translate(${P.x},${P.y})`},ng);
       const lines=wrap(a.name,P.w>180?30:24);el('rect',{width:P.w,height:lines.length>1?NH+4:NH,rx:a.se?20:5},n);
-      el('circle',{cx:16,cy:NH/2,r:7,fill:st.kpi==='co2'?(a.co2?heat(a.co2):'#E7E8EE'):a.main?'#1E9C9C':'#7FC6C6'},n);
+      el('circle',{cx:16,cy:NH/2,r:7,fill:st.kpi==='co2'?(a.co2?heat(a.co2):'#E7E8EE'):/Alert/.test(a.name)?'#F26A4B':a.main?'#1E9C9C':'#7FC6C6'},n);
       lines.forEach((ln,k)=>{const t=el('text',{x:30,y:14+k*11,class:'t'},n);t.textContent=ln});
       const cv=el('text',{x:30,y:lines.length>1?36:28,class:'c'},n);cv.textContent=st.kpi==='co2'?fmt(a.co2)+' tCO2e':'# '+fk(a.ev);
       n.addEventListener('click',ev=>{ev.stopPropagation();st.sel=i;detail(a);draw()});
