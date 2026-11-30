@@ -603,14 +603,15 @@ function vExec0(view){
   const e1=net[upto[0]]/1000;   // first month of the year, for the month-over-month drop
   const AL=upto.reduce((a,x)=>a+al[x],0),DEC=upto.reduce((a,x)=>a+decd[x],0),OPEN=upto.reduce((a,x)=>a+open[x],0);
   // carbon in the month by policy category: what each policy still broken adds on top of the in-policy trip
-  const cat={E:0,V:0,R:0,B:0,T:0};for(let i=0;i<NT;i++){if(!ex(i)||cellOf(i).mo!==m||ACT[i]==='decline')continue;const k=TR.kg[i],rb=ACT[i]==='rebook';cat.T+=k-(rb?avoidKg(i):0);if(rb)continue;
+  const yb=upto.reduce((a,x)=>a+tgt(x),0),yva=ytd/yb-1;   // year to date: Jan through the selected month, against the sum of the monthly targets
+  const cat={E:0,V:0,R:0,B:0,T:0};for(let i=0;i<NT;i++){if(!ex(i)||!upto.includes(cellOf(i).mo)||ACT[i]==='decline')continue;const k=TR.kg[i],rb=ACT[i]==='rebook';cat.T+=k-(rb?avoidKg(i):0);if(rb)continue;
     if(rule(i,2)){cat.V+=k;continue}cat.E+=TR.cs[i];cat.R+=TR.rs[i];if(rule(i,4))cat.B+=k-TR.cs[i]-TR.rs[i]}
   const mtKg=cat.T,cats=[['In policy',mtKg-cat.E-cat.V-cat.R-cat.B,'#14248F'],['Premium seats',cat.E,'#2F49F6'],['Internal trips',cat.V,'#6E82F8'],['Long haul over budget',cat.B,'#A6B3FB'],['Rail available',cat.R,'#CFD6FD']];
   const card=(title,big,cls,sub,body)=>`<div class="card" style="display:flex;flex-direction:column;padding:14px 18px;min-height:0">${title?`<div class="ct">${title}</div>`:''}${big||sub?`<div style="display:flex;align-items:baseline;gap:12px;margin:4px 0 2px"><span class="big ${cls}" style="font-size:32px">${big}</span><span class="cs" style="margin:0">${sub}</span></div>`:''}${body}</div>`;
   const sign=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(1)+'%';
   const p=page(`<div class="ph"><h2>${(()=>{const [mm,yy]=mName.split(' ');return new Date(Date.UTC(+yy,['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(mm),1)).toLocaleString('en-US',{month:'long',timeZone:'UTC'})+' '+yy})()}</h2></div>`+
   `<div style="display:grid;grid-template-columns:1fr 1.8fr;gap:12px">
-    ${card('Monthly emissions vs target',`<span style="font-size:24px">${fmt(mt)} / ${fmt(mb)} t <span class="${va>0?'over':'under'}">(${sign(va)})</span></span>`,'','',
+    ${card('Year-to-date emissions vs target',`<span style="font-size:24px">${fmt(ytd)} / ${fmt(yb)} t <span class="${yva>0?'over':'under'}">(${sign(yva)})</span></span>`,'',`Jan–${MON(m).slice(0,3)}`,
       `<div id="c1"></div>`)}
     ${card('Emissions vs target, month over month','','','',`<div class="cs" style="margin:2px 0 6px">tCO2e per month</div><div id="c2"></div>`)}
     <div style="grid-column:1 / -1">${card(`Process compliance`,'','','',
@@ -620,7 +621,7 @@ function vExec0(view){
   view.appendChild(p);
   // size the charts to the window: measure everything except the charts once, give the rest to the charts
   const FIX=p.getBoundingClientRect().bottom;EXH=()=>{const av=Math.max(280,innerHeight-FIX-14-(TOWER?78:0));return {top:Math.round(Math.min(320,av*.56)),bot:Math.round(Math.min(300,av*.44))}};
-  mount($('#c1'),(c,W)=>donutOut(c,W,cats,mtKg,mb*1000));
+  mount($('#c1'),(c,W)=>donutOut(c,W,cats,mtKg,yb*1000));
   mount($('#c2'),(c,W)=>ytdLines(c,W,upto.map(x=>MON(x).slice(0,3)),upto.map(x=>net[x]/1000),upto.map(tgt)));   // target and actual lines, monthly difference bars below
   // bookings raising an alert per month by business unit, Jan-Nov 2025: top 5 units by volume, the rest grouped
   const BM=TW_MO,NB=DATA.BU.length,cnt=BM.map(()=>Array(NB).fill(0)),trM=Array(BM.length).fill(0);
