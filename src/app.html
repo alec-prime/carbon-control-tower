@@ -612,7 +612,7 @@ function vExec0(view){
   `<div style="display:grid;grid-template-columns:1fr 1.8fr;gap:12px">
     ${card('Monthly emissions vs target',`<span style="font-size:24px">${fmt(mt)} / ${fmt(mb)} t <span class="${va>0?'over':'under'}">(${sign(va)})</span></span>`,'','',
       `<div id="c1"></div>`)}
-    ${card('Emissions vs target, month over month','','','',`<div class="cs" style="margin:2px 0 6px">tCO2e per month. The target starts at the 2024 monthly average (${fmt(B0)} t) and falls ${(MR*100).toFixed(1)}% a month to −${T}% (${fmt(tgt(11))} t) in November.</div><div id="c2"></div>`)}
+    ${card('Emissions vs target, month over month','','','',`<div class="cs" style="margin:2px 0 6px">tCO2e per month</div><div id="c2"></div>`)}
     <div style="grid-column:1 / -1">${card(`Process compliance`,'','','',
       `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 0 6px"><span class="cs" style="margin:0">Share of bookings raising an alert, by business unit</span><div class="legend2" id="c4leg" style="margin:0"></div></div><div id="c4"></div>`)}</div>
   </div>
