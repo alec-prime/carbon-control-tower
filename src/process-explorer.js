@@ -1,22 +1,22 @@
 const PEX=__PEX__;
 const MAINSEQ=['Book Mode of Transportation','Book Lodging','Submit Travel Request','Travel Request Approved','Receive Confirmation','Take Departure Flight','Take Return Flight','Submit Expense Request','Expense Request Approved','Expense Reimbursement'];
-function processExplorer(box){
-  const A=PEX.ACT.map((a,i)=>({i,name:a[0],ev:a[1],cs:a[2],co2:a[3],main:MAINSEQ.includes(a[0])}));
-  const S={i:-1,name:'Start',ev:87053,cs:87053,co2:0,main:true,se:true},E={i:-2,name:'End',ev:87053,cs:87053,co2:0,main:true,se:true};
+function processExplorer(box,D){D=D||{ACT:PEX.ACT,EDGES:PEX.EDGES,N:87053};
+  const A=D.ACT.map((a,i)=>({i,name:a[0],ev:a[1],cs:a[2],co2:a[3],main:MAINSEQ.includes(a[0])}));
+  const S={i:-1,name:'Start',ev:D.N,cs:D.N,co2:0,main:true,se:true},E={i:-2,name:'End',ev:D.N,cs:D.N,co2:0,main:true,se:true};
   const byI=i=>i===-1?S:i===-2?E:A[i];
-  const ED=PEX.EDGES.map(e=>({f:e[0],t:e[1],n:e[2],h:e[3]}));
+  const ED=D.EDGES.map(e=>({f:e[0],t:e[1],n:e[2],h:e[3]}));
   const maxCo2=Math.max(...A.map(a=>a.co2));
   box.innerHTML=`<div class="tl"><div class="tb" title="Activities shown"><svg width="14" height="10"><path d="M1 5h12M4 1v8M10 1v8" stroke="#0F1F42" fill="none"/></svg><b id="nAct"></b></div>
     <div class="tb"><select id="kpiSel"><option value="freq">Case frequency</option><option value="co2">Event tCO2e</option><option value="time">Median time between steps</option></select></div>
     <div class="tb" id="playBtn" title="Animate case flow">▶</div></div>
-    <div class="tr"><div class="vslide"><div class="lab">Activities</div><input type="range" id="actS" min="10" max="${A.length}" value="12"><div class="num" id="actN"></div></div>
+    <div class="tr"><div class="vslide"><div class="lab">Activities</div><input type="range" id="actS" min="${Math.min(10,A.length)}" max="${A.length}" value="${Math.min(12,A.length)}"><div class="num" id="actN"></div></div>
     <div class="vslide"><div class="lab">Connections</div><input type="range" id="conS" min="5" max="100" value="40"><div class="num" id="conN"></div></div></div>
     <div class="br"><div class="tb" id="legBtn">☰ Legend</div><div class="tb"><span id="fitB" title="Fit">⤢</span><span id="zo">−</span><span id="zl" style="min-width:34px;text-align:center">100%</span><span id="zi">+</span></div></div>
     <div class="legend" id="leg"><b>Process Explorer</b><br><span class="sw" style="border-top:4px solid var(--teal)"></span>Directly-follows connection, width ∝ cases<br><span class="sw" style="border-top:2px dashed var(--teal)"></span>Start / end<br><span class="sw" style="border-top:2px solid #C9CCD8"></span>Rework or backward step<br><span id="co2leg" style="display:none"><span class="sw" style="display:inline-block;height:10px;background:linear-gradient(90deg,#FFF1EC,#F26A4B,#8A1F07)"></span>Event tCO2e (heat)</span><br>Source: ACTIVITIES, ${fmt(PEX.ACT.reduce((a,b)=>a+b[1],0))} events, all trips.</div>
     <div class="detail" id="det"><span class="x" id="detx">✕</span><div id="detb"></div></div>
     <svg class="canvas" id="pesvg"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1E9C9C"/></marker><marker id="arrg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#B5B9C8"/></marker></defs><g id="peg"></g></svg>`;
   const svg=$('#pesvg'),g=$('#peg');
-  const st={nAct:12,con:40,kpi:'freq',k:.6,tx:0,ty:0,play:false,sel:null};
+  const st={nAct:Math.min(12,A.length),con:40,kpi:'freq',k:.6,tx:0,ty:0,play:false,sel:null};
   const NW=200,NH=40,GAP=64,LW=170;
   // static layout: main rows, then place others near their dominant main neighbours
   const row={};row[-1]=0;const MS=MAINSEQ.filter(n=>A.some(a=>a.name===n));MS.forEach((n,k)=>{row[A.find(a=>a.name===n).i]=k+1});row[-2]=MS.length+1;   // main path steps present in the log (it stops at departure)
@@ -57,7 +57,7 @@ function processExplorer(box){
     $('#nAct').textContent=vis.size-2;$('#actN').textContent=st.nAct;$('#conN').textContent=st.con+'%';$('#co2leg').style.display=st.kpi==='co2'?'inline':'none';apply();
   }
   function detail(a){const ins=ED.filter(e=>e.t===a.i).sort((x,y)=>y.n-x.n).slice(0,4),outs=ED.filter(e=>e.f===a.i).sort((x,y)=>y.n-x.n).slice(0,4);
-    $('#detb').innerHTML=`<h4>${a.name}</h4><div class="rows"><div class="row"><span>Events</span><b>${fmt(a.ev)}</b></div><div class="row"><span>Trips</span><b>${fmt(a.cs)} (${(a.cs/870.53).toFixed(1)}%)</b></div><div class="row"><span>Event tCO2e</span><b>${fmt(a.co2)}</b></div></div>
+    $('#detb').innerHTML=`<h4>${a.name}</h4><div class="rows"><div class="row"><span>Events</span><b>${fmt(a.ev)}</b></div><div class="row"><span>Trips</span><b>${fmt(a.cs)} (${(a.cs/D.N*100).toFixed(1)}%)</b></div><div class="row"><span>Event tCO2e</span><b>${fmt(a.co2)}</b></div></div>
       <div class="note" style="margin-top:8px"><b>From:</b> ${ins.map(e=>`${byI(e.f).name} (${fk(e.n)})`).join(', ')||'—'}<br><b>To:</b> ${outs.map(e=>`${byI(e.t).name} (${fk(e.n)}${e.h?', '+hfmt(e.h):''})`).join(', ')||'—'}</div>`;$('#det').classList.add('show')}
   $('#detx').onclick=e=>{e.stopPropagation();$('#det').classList.remove('show');st.sel=null;draw()};
   function apply(){g.setAttribute('transform',`translate(${st.tx},${st.ty}) scale(${st.k})`);$('#zl').textContent=Math.round(st.k*100)+'%'}

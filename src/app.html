@@ -547,7 +547,8 @@ function route(){let v=location.hash.slice(1);if(!VIEWS[v])v='overview';if(VIEWS
 function simBar(){const S=SIMSET,P=polNames();return `<div class="simbar"><b>SIMULATED FUTURE</b><span>Today is ${TODAY()} · policies live since 1 Jan 2025 · ${P.length?P.join(', '):'no policies enacted'} · 2030 target −${S.target}% · adherence improvement ${S.adh}%</span><span class="sp"></span>${cur!=='method'?goLink('How this is simulated','method'):''}${goLink('Edit scenario','sim')}</div>`}
 function render(){registry.length=0;hideTip();const view=$('#view');view.innerHTML='';
   $('#scopeStamp').textContent='';
-  $('#badgeSlot').innerHTML=TOWER?'':`<span class="badge" title="The data as booked, Dec 2023 – Jun 2025. The extract is complete through Nov 2024. The only policy applied is the lead-time rule coded in Celonis."><i style="background:#8B8B94"></i>As booked · lead-time rule only</span>`;
+  $('#badgeSlot').innerHTML=TOWER?`<span class="badge" style="background:#F3F0FF;border-color:#CFC6F7;color:#3B2E7E" title="Simulated data: 2024 bookings replayed as 2025 with the scenario set on the Policy Simulator. Bookings from 16 Oct to 30 Nov 2025 are live."><i style="background:#7B61FF"></i>Simulated</span>`
+    :`<span class="badge" title="The data as booked, Dec 2023 – Jun 2025. The extract is complete through Nov 2024. The only policy applied is the lead-time rule coded in Celonis."><i style="background:#8B8B94"></i>As booked · lead-time rule only</span>`;
   $('#scopeStamp').textContent=TOWER?'Today: '+TODAY():'';
   ({overview:vOverview,pexp:vPExp,process:vProcess,sim:vSim,trust:vTrust,exec:vExec,comp:vComp,adherence:vAlerts,method:vMethod})[cur](view,state.tab[cur]||0);
   if(TOWER){const b=document.createElement('div');b.style.padding='0 24px 24px';b.innerHTML=simBar();view.appendChild(b)}
@@ -1108,14 +1109,14 @@ function vComp(view){cpPick();const S=state.cp,P=POLS,mo=S.m;
       `<div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:34px;font-weight:700;letter-spacing:-.03em">${a.toFixed(0)}%</span><span style="font-size:12px;color:var(--ink-2)">comply</span></div>
       <div style="height:8px;background:#EEEFF5;border-radius:4px;overflow:hidden;margin:8px 0 6px"><div style="height:8px;width:${a}%;background:${CB}"></div></div>
       <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-2)"><span>${fmt(c)} of ${fmt(w)} bookings</span>${S.g!=='co'&&ca!=null?`<span>Company ${ca.toFixed(0)}%</span>`:''}</div>`}</div>`};
-  const varCard=`<div class="card pe" id="cve" style="display:flex;flex-direction:column;padding:0"></div>`;
+  const varCard=`<div class="card pe" id="cpe"></div>`;
   /* compliance trend by month for the grain */
   const tr=P.map((q,k)=>({c:CSER[k],n:q.sn,v:TW_MO.map(m=>{const x=cpAdh(i=>cellOf(i).mo===m&&cpIn(i));return x.w[q.r]?x.c[q.r]/x.w[q.r]*100:null})}));
   const trCard=`<div class="card"><div class="ct">Compliance by month · ${scope}</div><div class="cs">Share of bookings each policy applies to that followed it, Jan–Nov 2025</div>${cpLine(TW_MO,tr.filter((s,k)=>SIMSET[P[k].k]),mo)}
     <div class="legend2" style="justify-content:center">${tr.map((s,k)=>SIMSET[P[k].k]?`<span><i style="background:${s.c}"></i>${s.n}</span>`:'').join('')}</div>${S.g==='emp'?'<div class="note" style="margin-top:6px">Employees have one or two trips each in this extract, so most months are empty.</div>':''}</div>`;
   const html=ctl+`<div class="g4" style="grid-template-columns:repeat(4,minmax(0,1fr))">${P.map(kpi).join('')}</div>`+
     `<div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px">${varCard}${trCard}</div>`;
-  const p=page(html);view.appendChild(p);scopedVariantExplorer($('#cve'),inM,`${scope} · ${MON(mo)}`);
+  const p=page(html);view.appendChild(p);processExplorer($('#cpe'),scopedProcess(inM));
   cpBind(p);}
 function cpBind(p){const S=state.cp;
   p.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{S.g=b.dataset.g;render()});
@@ -1147,6 +1148,15 @@ function scopedVariantExplorer(box,pred,label){
       const t=el('text',{x:x+20,y:y+4,'font-size':10.5,'font-weight':se?700:400,fill:'#0F1F42'},s);t.textContent=p})}
   $('#cvS').oninput=e=>{n=+e.target.value;drawList()};
   drawList();requestAnimationFrame(drawPath);registry.push({container:box,r:drawPath})}
+
+/* Process graph for a scope of trips, built from each trip's booking-stage variant (PEX.TV): activity events and trips,
+   directly-follows connections, event tCO2e at the company's average per event of that activity, and company median times. */
+function scopedProcess(pred){const VC={};let N=0;for(let i=0;i<NT;i++){if(!ex(i)||!pred(i))continue;const v=PEX.TV[i];if(v<0)continue;VC[v]=(VC[v]||0)+1;N++}
+  const ev={},cs={},ed={};const add=(f,t,n)=>{const k=f+','+t;ed[k]=(ed[k]||0)+n};
+  for(const [v,n] of Object.entries(VC)){const q=PEX.VAR[+v][0];const seen=new Set();q.forEach((a,p)=>{ev[a]=(ev[a]||0)+n;if(!seen.has(a)){seen.add(a);cs[a]=(cs[a]||0)+n}add(p?q[p-1]:-1,a,n)});add(q[q.length-1],-2,n)}
+  const keep=Object.keys(ev).map(Number).sort((a,b)=>ev[b]-ev[a]),ni={};keep.forEach((a,k)=>ni[a]=k);ni[-1]=-1;ni[-2]=-2;
+  const H={};PEX.EDGES.forEach(e=>H[e[0]+','+e[1]]=e[3]);
+  return {N,ACT:keep.map(a=>{const g=PEX.ACT[a];return [g[0],ev[a],cs[a],g[1]?g[3]/g[1]*ev[a]:0]}),EDGES:Object.entries(ed).map(([k,n])=>{const [f,t]=k.split(',').map(Number);return [ni[f],ni[t],n,H[k]||0]})}}
 
 /* ============================== CONTROL TOWER: ALERT INBOX ============================== */
 function vAlerts(view){if(state.en.sel>=0){vAlert(view,state.en.sel);return}
