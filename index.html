@@ -544,7 +544,7 @@ function route(){let v=location.hash.slice(1);if(!VIEWS[v])v='overview';if(VIEWS
   $('#vtitle').textContent=VIEWS[v].t;$('#crumbView').textContent=VIEWS[v].t;const tabs=$('#vtabs');tabs.innerHTML='';
   if(VIEWS[v].tabs.length>1)VIEWS[v].tabs.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;if((state.tab[v]||0)===i)b.className='on';b.onclick=()=>{state.tab[v]=i;if(v==='adherence')state.en.sel=-1;route()};tabs.appendChild(b)});
   $('#main').scrollTop=0;render()}
-function simBar(){const S=SIMSET,P=polNames();return `<div class="simbar"><b>SIMULATED FUTURE</b><span>Today is ${TODAY()} · policies live since 1 Jan 2025 · ${P.length?P.join(', '):'no policies enacted'} · 2030 target −${S.target}% · adherence improvement ${S.adh}%</span><span class="sp"></span>${cur!=='method'?goLink('How this is simulated','method'):''}${goLink('Edit scenario','sim')}</div>`}
+function simBar(){const S=SIMSET,P=polNames();return `<div class="simbar"><b>SIMULATED FUTURE</b><span>Today is ${TODAY()} · policies live since 1 Jan 2025 · ${P.length?P.join(', '):'no policies enacted'} · 2030 target −${S.target}% · adherence improvement ${S.adh}%</span></div>`}
 function render(){registry.length=0;hideTip();const view=$('#view');view.innerHTML='';
   $('#scopeStamp').textContent='';
   $('#badgeSlot').innerHTML=TOWER?`<span class="badge" style="background:#F3F0FF;border-color:#CFC6F7;color:#3B2E7E" title="Simulated data: 2024 bookings replayed as 2025 with the scenario set on the Policy Simulator. Bookings from 16 Oct to 30 Nov 2025 are live."><i style="background:#7B61FF"></i>Simulated</span>`
@@ -1178,7 +1178,7 @@ function cpGrainCtl(){const S=state.cp;return `<div class="chips"><span class="l
 function vComp(view){cpPick();const S=state.cp,P=POLS,mo=S.m;
   const inM=i=>cellOf(i).mo===mo&&cpIn(i);const A=cpAdh(inM),C=cpAdh(i=>cellOf(i).mo===mo);
   const scope=S.g==='co'?'Company':S.g==='bu'?DATA.BU[S.b]:empStr(S.e);
-  const ctl=`<div class="card" style="padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:18px">${cpGrainCtl()}<span style="flex:1"></span><div class="fbar"><span class="lab">Month</span><select id="cpM">${TW_MO.map(m=>`<option value="${m}" ${m===mo?'selected':''}>${MON(m)}${m===11?' (current)':''}</option>`).join('')}</select></div></div>`;
+  const ctl=`<div class="card" style="padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:18px">${cpGrainCtl()}<span style="flex:1"></span><div class="fbar" style="align-items:center"><span class="lab" style="margin:0">Month</span><select id="cpM">${TW_MO.map(m=>`<option value="${m}" ${m===mo?'selected':''}>${MON(m)}${m===11?' (current)':''}</option>`).join('')}</select></div></div>`;
   const kpi=q=>{const r=q.r,on=SIMSET[q.k],w=A.w[r],c=A.c[r],a=w?c/w*100:null,ca=C.w[r]?C.c[r]/C.w[r]*100:null;
     return `<div class="card">${pxEb(q.n)}<div style="font-size:12px;color:var(--ink-2);margin:2px 0 10px">${PXKL[r]}</div>
       ${!on?'<div class="note">Not enacted in this scenario</div>':a==null?`<div style="font-size:34px;font-weight:700;color:#8B8B94">–</div><div class="note">No bookings this policy applies to in ${MON(mo)}</div>`:
